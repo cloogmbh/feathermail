@@ -8,6 +8,10 @@ All notable changes to feathermail are listed here. The format follows [Keep a C
 
 - Amazon SES message tags (`EmailTags` in v2, `Tags` in v1) become `name:value` tags, like Resend tags.
 
+### Fixed
+
+- A request with a very large number of tags no longer blocks the server: tags are deduplicated in linear time.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

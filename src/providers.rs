@@ -655,16 +655,29 @@ async fn ses_v1(State(state): Shared, Form(params): Form<Vec<(String, String)>>)
             .map(|(_, v)| v.clone())
     };
     let action = get("Action").unwrap_or_default();
-    let mut tags = vec!["ses".to_owned()];
-    for n in 1.. {
-        let Some(name) = get(&format!("Tags.member.{n}.Name")) else {
-            break;
+    let mut ses_tags: BTreeMap<usize, (String, String)> = BTreeMap::new();
+    for (key, value) in &params {
+        let Some((n, field)) = key
+            .strip_prefix("Tags.member.")
+            .and_then(|rest| rest.split_once('.'))
+        else {
+            continue;
         };
-        tags.push(tag(
-            name,
-            get(&format!("Tags.member.{n}.Value")).unwrap_or_default(),
-        ));
+        let Ok(n) = n.parse() else { continue };
+        let entry = ses_tags.entry(n).or_default();
+        match field {
+            "Name" => entry.0 = value.clone(),
+            "Value" => entry.1 = value.clone(),
+            _ => {}
+        }
     }
+    let mut tags = vec!["ses".to_owned()];
+    tags.extend(
+        ses_tags
+            .into_values()
+            .filter(|(name, _)| !name.is_empty())
+            .map(|(name, value)| tag(name, value)),
+    );
     let result = match action.as_str() {
         "SendRawEmail" => {
             let Some(raw) = get("RawMessage.Data").and_then(|d| base64::decode(d.as_bytes()))

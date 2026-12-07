@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -102,8 +102,13 @@ impl Store {
         let created = id::now_ms();
         let id = id::next(created);
         let (mut summary, index) = mail::summarize(id, &raw, &envelope, created);
+        let mut seen: HashSet<String> = summary
+            .tags
+            .iter()
+            .map(|t| t.to_ascii_lowercase())
+            .collect();
         for tag in tags {
-            if !summary.tags.iter().any(|t| t.eq_ignore_ascii_case(tag)) {
+            if seen.insert(tag.to_ascii_lowercase()) {
                 summary.tags.push(tag.clone());
             }
         }
