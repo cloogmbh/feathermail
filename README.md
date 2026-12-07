@@ -7,9 +7,11 @@ One static binary of about 3 MB that idles at under 4 MB of RAM.
 ## Quickstart
 
 ```sh
-cargo install --path .        # or: docker run -p 1025:1025 -p 8025:8025 feathermail
-feathermail serve             # SMTP on localhost:1025, web UI on http://localhost:8025
+cargo install --git https://github.com/cloogmbh/feathermail
+feathermail serve    # SMTP on localhost:1025, web UI on http://localhost:8025
 ```
+
+Or with Docker: `docker run -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail`.
 
 Point your app at `localhost:1025` (no TLS, any or no credentials), send something, then:
 
@@ -76,10 +78,11 @@ The binary listens on localhost only. The Docker image listens on all interfaces
 ## Docker
 
 ```sh
-docker build -t feathermail .
-docker run --rm -p 1025:1025 -p 8025:8025 feathermail
-docker run --rm -p 1025:1025 -p 8025:8025 -v feathermail:/data -e FEATHERMAIL_STORAGE=/data feathermail
+docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail
+docker run --rm -p 1025:1025 -p 8025:8025 -v feathermail:/data -e FEATHERMAIL_STORAGE=/data ghcr.io/cloogmbh/feathermail
 ```
+
+Images for `linux/amd64` and `linux/arm64` are published for every release tag (`0.1.0`, `0.1`, `latest`).
 
 The image is built `FROM scratch` with a static musl binary, runs as an unprivileged user and has a health check (`feathermail status`).
 
@@ -87,7 +90,7 @@ The image is built `FROM scratch` with a static musl binary, runs as an unprivil
 # docker-compose.yml
 services:
   mail:
-    build: ./feathermail   # or the image you pushed
+    image: ghcr.io/cloogmbh/feathermail:0.1
     ports: ["1025:1025", "8025:8025"]
 ```
 

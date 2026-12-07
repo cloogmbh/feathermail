@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.88"
 description = "A featherweight local mail catcher for development and tests"
 license = "MIT"
+repository = "https://github.com/cloogmbh/feathermail"
 readme = "README.md"
 keywords = ["smtp", "email", "testing", "mail-catcher"]
 categories = ["command-line-utilities", "development-tools::testing", "email"]
