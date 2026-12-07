@@ -362,14 +362,17 @@ fn resend_draft(email: ResendEmail) -> Result<(Draft, Vec<String>, Vec<String>),
         attachments,
     };
     let mut tags = vec!["resend".to_owned()];
-    tags.extend(email.tags.into_iter().map(|t| {
-        if t.value.is_empty() {
-            t.name
-        } else {
-            format!("{}:{}", t.name, t.value)
-        }
-    }));
+    tags.extend(email.tags.into_iter().map(|t| tag(t.name, t.value)));
     Ok((draft, email.bcc.into_vec(), tags))
+}
+
+/// Provider tags become `name:value`, or just `name` without a value.
+fn tag(name: String, value: String) -> String {
+    if value.is_empty() {
+        name
+    } else {
+        format!("{name}:{value}")
+    }
 }
 
 async fn resend_one(state: &AppState, body: Value) -> Result<String, Response> {
@@ -497,6 +500,14 @@ struct SesContent {
     template: Option<SesTemplate>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct SesTag {
+    name: String,
+    #[serde(default)]
+    value: String,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "PascalCase", default)]
 struct SesV2Request {
@@ -504,6 +515,7 @@ struct SesV2Request {
     destination: SesDestination,
     reply_to_addresses: Vec<String>,
     content: SesContent,
+    email_tags: Vec<SesTag>,
 }
 
 fn ses_v2_error(message: impl Into<String>) -> Response {
@@ -521,7 +533,8 @@ async fn ses_v2(State(state): Shared, body: axum::body::Bytes) -> Response {
         Ok(req) => req,
         Err(e) => return ses_v2_error(format!("Invalid request: {e}")),
     };
-    let tags = ["ses".to_owned()];
+    let mut tags = vec!["ses".to_owned()];
+    tags.extend(req.email_tags.into_iter().map(|t| tag(t.name, t.value)));
     let dest = req.destination;
     let result = if let Some(raw) = req.content.raw {
         let Some(raw) = base64::decode(raw.data.as_bytes()) else {
@@ -642,7 +655,16 @@ async fn ses_v1(State(state): Shared, Form(params): Form<Vec<(String, String)>>)
             .map(|(_, v)| v.clone())
     };
     let action = get("Action").unwrap_or_default();
-    let tags = ["ses".to_owned()];
+    let mut tags = vec!["ses".to_owned()];
+    for n in 1.. {
+        let Some(name) = get(&format!("Tags.member.{n}.Name")) else {
+            break;
+        };
+        tags.push(tag(
+            name,
+            get(&format!("Tags.member.{n}.Value")).unwrap_or_default(),
+        ));
+    }
     let result = match action.as_str() {
         "SendRawEmail" => {
             let Some(raw) = get("RawMessage.Data").and_then(|d| base64::decode(d.as_bytes()))

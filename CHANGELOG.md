@@ -2,6 +2,12 @@
 
 All notable changes to feathermail are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Amazon SES message tags (`EmailTags` in v2, `Tags` in v1) become `name:value` tags, like Resend tags.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
@@ -39,6 +45,7 @@ All notable changes to feathermail are listed here. The format follows [Keep a C
 - Release of caught mail to a real SMTP server, including self-signed upstreams.
 - Multi-arch Docker image at `ghcr.io/cloogmbh/feathermail`.
 
+[Unreleased]: https://github.com/cloogmbh/feathermail/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/cloogmbh/feathermail/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/cloogmbh/feathermail/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cloogmbh/feathermail/releases/tag/v0.1.0

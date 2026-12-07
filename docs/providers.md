@@ -8,7 +8,7 @@ Apps that send through an email API instead of SMTP keep their SDK. Point the SD
 | Amazon SES v1 | endpoint `http://localhost:8025/ses` | `SendEmail`, `SendRawEmail` |
 | Amazon SES v2 | endpoint `http://localhost:8025/ses` | `SendEmail` with `Simple`, `Raw` or `Template` content |
 
-Messages are tagged `resend` or `ses`, and Resend tags become `name:value` tags. Templates are not rendered: the message shows the template name and its data. Resend attachments given by a remote `path` are skipped, because fetching them would mean outbound requests.
+Messages are tagged `resend` or `ses`, and Resend tags and SES message tags become `name:value` tags. Templates are not rendered: the message shows the template name and its data. Resend attachments given by a remote `path` are skipped, because fetching them would mean outbound requests.
 
 ## Resend
 

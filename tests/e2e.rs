@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
+use feathermail::base64;
 use feathermail::client::Client;
 use serde_json::{Value, json};
 
@@ -403,6 +404,66 @@ fn provider_mocks_store_messages() {
         )
         .unwrap();
     assert_eq!(bad.status, 422);
+
+    let batch = post(
+        "/resend/emails/batch",
+        json!([{ "from": "hi@acme.test", "to": "a@example.com", "subject": "One", "text": "1" },
+               { "from": "hi@acme.test", "to": "b@example.com", "subject": "Two", "html": "<p>2</p>" }]),
+    );
+    let second = batch["data"][1]["id"].as_str().unwrap();
+    let got = client
+        .request(
+            "GET",
+            &format!("/resend/emails/{second}"),
+            None,
+            Duration::from_secs(5),
+        )
+        .unwrap();
+    let got: Value = serde_json::from_slice(&got.body).unwrap();
+    assert_eq!(
+        (got["subject"].as_str(), got["to"][0].as_str()),
+        (Some("Two"), Some("b@example.com"))
+    );
+
+    let raw = "From: raw@acme.test\r\nTo: raw@example.com\r\nSubject: Raw\r\n\r\nCode 771204\r\n";
+    let ses_raw = post(
+        "/ses/v2/email/outbound-emails",
+        json!({ "Content": { "Raw": { "Data": base64::encode(raw.as_bytes()) } },
+                "EmailTags": [{ "Name": "flow", "Value": "reset" }] }),
+    );
+    let id = ses_raw["MessageId"].as_str().unwrap();
+    assert_eq!(
+        json_of(&cli(&server, &["--json", "show", id]))["Tags"],
+        json!(["ses", "flow:reset"])
+    );
+    assert_eq!(stdout(&cli(&server, &["codes", id])), "771204");
+
+    let form = "Action=SendEmail&Source=v1%40acme.test&Destination.ToAddresses.member.1=v1%40example.com\
+        &Message.Subject.Data=Invite&Message.Body.Text.Data=Join+with+330912\
+        &Tags.member.1.Name=flow&Tags.member.1.Value=invite";
+    let host = server.url.trim_start_matches("http://");
+    let mut stream = TcpStream::connect(host).unwrap();
+    write!(
+        stream,
+        "POST /ses HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{form}",
+        form.len()
+    )
+    .unwrap();
+    let mut response = String::new();
+    std::io::Read::read_to_string(&mut stream, &mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    let id = response
+        .split("<MessageId>")
+        .nth(1)
+        .unwrap()
+        .split('<')
+        .next()
+        .unwrap();
+    assert_eq!(
+        json_of(&cli(&server, &["--json", "show", id]))["Tags"],
+        json!(["ses", "flow:invite"])
+    );
+    assert_eq!(stdout(&cli(&server, &["codes", id])), "330912");
 }
 
 #[test]
