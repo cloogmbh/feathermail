@@ -80,6 +80,7 @@ pub async fn run(config: ServeConfig) -> Result<(), String> {
         relay: config.relay,
         started: Instant::now(),
         quiet: config.quiet,
+        smtp_port: smtp_addr.port(),
     });
     let app = api::router(state);
     tokio::select! {

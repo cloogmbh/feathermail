@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>feathermail</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<div class="app" id="app" data-view="list">
+  <section class="list" id="list" aria-label="Inbox">
+    <header class="list-head">
+      <h1 class="brand"><img src="/favicon.svg" alt="" width="20" height="20">feathermail</h1>
+      <span class="unread" id="unread"></span>
+      <button class="btn" id="clear-all" type="button" hidden>Delete all</button>
+    </header>
+    <div class="search">
+      <input id="q" type="search" placeholder="Search" aria-label="Search messages" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <kbd aria-hidden="true">/</kbd>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <div class="scroll" id="scroll">
+      <ul class="rows" id="rows"></ul>
+      <div id="more"></div>
+      <div class="state" id="none" hidden>
+        <h2 id="none-title"></h2>
+        <p>Try from:, to:, subject:, tag:, is:unread or has:attachment.</p>
+        <button class="btn fill" id="none-clear" type="button">Clear search</button>
+      </div>
+      <div class="state" id="empty" hidden>
+        <h2>No mail yet</h2>
+        <p>Send a message to <span class="smtp-host">localhost:1025</span> and it shows up here.</p>
+        <code class="cmd" id="cmd">printf 'Subject: Hello\n\nIt works.' | curl smtp://localhost:1025 --mail-from me@example.com --mail-rcpt you@example.com -T -</code>
+        <button class="btn fill" id="copy-cmd" type="button">Copy command</button>
+      </div>
+    </div>
+  </section>
+  <section class="detail" id="detail" aria-label="Message" data-empty>
+    <div class="bar">
+      <button class="btn back" id="back" type="button"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>Inbox</button>
+      <span class="grow"></span>
+      <span class="actions">
+        <a class="btn" id="eml" download>Download .eml</a>
+        <button class="btn" id="del" type="button">Delete</button>
+      </span>
+    </div>
+    <div class="view" id="view"></div>
+  </section>
+</div>
+<dialog id="confirm" aria-labelledby="c-title">
+  <form method="dialog">
+    <h2 id="c-title"></h2>
+    <p id="c-text"></p>
+    <div class="actions">
+      <button class="btn fill" value="cancel" autofocus>Cancel</button>
+      <button class="btn danger" value="ok" id="c-ok"></button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

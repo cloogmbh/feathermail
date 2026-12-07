@@ -26,6 +26,7 @@ pub struct AppState {
     pub relay: Option<RelayConfig>,
     pub started: Instant,
     pub quiet: bool,
+    pub smtp_port: u16,
 }
 
 pub type Shared = State<Arc<AppState>>;
@@ -156,6 +157,7 @@ struct Info {
     tags: std::collections::BTreeMap<String, usize>,
     storage: &'static str,
     relay: bool,
+    smtp_port: u16,
     runtime_stats: RuntimeStats,
 }
 
@@ -178,6 +180,7 @@ async fn info(State(state): Shared) -> Json<Info> {
             "memory"
         },
         relay: state.relay.is_some(),
+        smtp_port: state.smtp_port,
         runtime_stats: RuntimeStats {
             uptime: state.started.elapsed().as_secs(),
         },
