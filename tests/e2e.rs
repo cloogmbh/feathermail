@@ -362,6 +362,38 @@ fn provider_mocks_store_messages() {
     let waited = cli(&server, &["wait", "tag:ses", "--subject", "SES hello"]);
     assert_eq!(stdout(&waited), ses["MessageId"].as_str().unwrap());
 
+    let sent = post(
+        "/api/v1/send",
+        json!({ "From": { "Email": "app@acme.test", "Name": "Acme, Inc." }, "To": [{ "Email": "ana@example.com" }],
+                "Bcc": ["audit@example.com"], "ReplyTo": [{ "Email": "help@acme.test" }],
+                "Subject": "Your code", "Text": "Code: 528401", "HTML": "<p>Code: <b>528401</b></p>",
+                "Tags": ["otp"], "Headers": { "X-Flow": "signup" },
+                "Attachments": [{ "Content": "data:text/plain;base64,aGVsbG8=", "Filename": "hello.txt" }] }),
+    );
+    let id = sent["ID"].as_str().unwrap();
+    let detail = json_of(&cli(&server, &["--json", "show", id]));
+    assert_eq!(detail["From"]["Name"], "Acme, Inc.");
+    assert_eq!(detail["ReplyTo"][0]["Address"], "help@acme.test");
+    assert_eq!(detail["Bcc"][0]["Address"], "audit@example.com");
+    assert_eq!(detail["Tags"], json!(["otp"]));
+    assert_eq!(detail["Attachments"][0]["FileName"], "hello.txt");
+    assert_eq!(stdout(&cli(&server, &["codes", id])), "528401");
+    for body in [
+        r#"{"From":{"Email":"not an address"},"To":[{"Email":"x@example.com"}]}"#,
+        r#"{"From":{"Email":"a@acme.test"},"Headers":{"Subject":"x"}}"#,
+    ] {
+        let r = client
+            .request(
+                "POST",
+                "/api/v1/send",
+                Some(body.as_bytes()),
+                Duration::from_secs(5),
+            )
+            .unwrap();
+        assert_eq!(r.status, 400);
+        assert!(serde_json::from_slice::<Value>(&r.body).unwrap()["Error"].is_string());
+    }
+
     let bad = client
         .request(
             "POST",

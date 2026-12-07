@@ -81,6 +81,7 @@ pub async fn run(config: ServeConfig) -> Result<(), String> {
         started: Instant::now(),
         quiet: config.quiet,
         smtp_port: smtp_addr.port(),
+        max_size: config.max_size,
     });
     let app = api::router(state);
     tokio::select! {

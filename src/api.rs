@@ -27,6 +27,8 @@ pub struct AppState {
     pub started: Instant,
     pub quiet: bool,
     pub smtp_port: u16,
+    /// Largest accepted message in bytes, also the cap for JSON send requests.
+    pub max_size: usize,
 }
 
 pub type Shared = State<Arc<AppState>>;
@@ -52,6 +54,8 @@ fn not_found() -> ApiError {
 type ApiResult<T = Response> = Result<T, ApiError>;
 
 pub fn router(state: Arc<AppState>) -> Router {
+    // JSON carries attachments as base64, a third larger than the mail itself.
+    let body_limit = state.max_size / 3 * 4 + 64 * 1024;
     Router::new()
         .route(
             "/",
@@ -99,6 +103,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/events", get(events))
         .route("/view/{file}", get(view))
         .merge(crate::providers::router())
+        .layer(axum::extract::DefaultBodyLimit::max(body_limit))
         .layer(axum::middleware::from_fn(guard))
         .with_state(state)
 }

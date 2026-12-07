@@ -1,6 +1,7 @@
 //! Mock HTTP APIs of email providers. Apps keep their provider SDK and point its
 //! base URL at feathermail; every accepted email is stored like an SMTP message.
 //!
+//! - Send API: `POST /api/v1/send`
 //! - Resend: `POST /resend/emails`, `POST /resend/emails/batch`, `GET /resend/emails/{id}`
 //! - Amazon SES v1 (Query API): `POST /ses` with `Action=SendEmail|SendRawEmail`
 //! - Amazon SES v2: `POST /ses/v2/email/outbound-emails`
@@ -27,6 +28,7 @@ type Shared = State<Arc<AppState>>;
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
+        .route("/api/v1/send", post(send_message))
         .route("/resend/emails", post(resend_send))
         .route("/resend/emails/batch", post(resend_batch))
         .route("/resend/emails/{id}", get(resend_get))
@@ -79,6 +81,147 @@ async fn store_draft(
         username: String::new(),
     };
     store(state, raw, envelope, tags).await
+}
+
+// ---------- Send API ----------
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "PascalCase", default)]
+struct SendAddress {
+    email: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct SendAttachment {
+    content: String,
+    #[serde(default)]
+    filename: String,
+    #[serde(default)]
+    content_type: String,
+    #[serde(default, rename = "ContentID")]
+    content_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct SendRequest {
+    from: SendAddress,
+    #[serde(default)]
+    to: Vec<SendAddress>,
+    #[serde(default)]
+    cc: Vec<SendAddress>,
+    #[serde(default)]
+    bcc: Vec<String>,
+    #[serde(default)]
+    reply_to: Vec<SendAddress>,
+    #[serde(default)]
+    subject: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default, rename = "HTML")]
+    html: String,
+    #[serde(default)]
+    attachments: Vec<SendAttachment>,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    headers: BTreeMap<String, String>,
+}
+
+const RESERVED_HEADERS: [&str; 10] = [
+    "to",
+    "from",
+    "cc",
+    "bcc",
+    "reply-to",
+    "date",
+    "subject",
+    "content-type",
+    "mime-version",
+    "x-tags",
+];
+
+fn plain_address(addr: &str) -> bool {
+    addr.contains('@')
+        && !addr
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | '"' | ','))
+}
+
+fn mailbox(field: &str, a: &SendAddress) -> Result<String, String> {
+    let email = a.email.trim();
+    if !plain_address(email) {
+        return Err(format!("invalid {field} address: {email}"));
+    }
+    let name = a.name.replace(['"', '\\'], "");
+    Ok(if name.trim().is_empty() {
+        email.to_owned()
+    } else {
+        format!("\"{}\" <{email}>", name.trim())
+    })
+}
+
+fn mailboxes(field: &str, list: &[SendAddress]) -> Result<Vec<String>, String> {
+    list.iter().map(|a| mailbox(field, a)).collect()
+}
+
+fn send_draft(send: SendRequest) -> Result<(Draft, Vec<String>, Vec<String>), String> {
+    if let Some(bad) = send.bcc.iter().find(|a| !plain_address(a.trim())) {
+        return Err(format!("invalid Bcc address: {bad}"));
+    }
+    if let Some(key) = send
+        .headers
+        .keys()
+        .find(|k| RESERVED_HEADERS.contains(&k.to_ascii_lowercase().as_str()))
+    {
+        return Err(format!("cannot overwrite header: \"{key}\""));
+    }
+    let mut attachments = Vec::new();
+    for a in send.attachments {
+        // Data URLs work too: everything up to the last comma is a prefix.
+        let data = a.content.rsplit(',').next().unwrap_or_default();
+        let content = base64::decode(data.as_bytes())
+            .ok_or_else(|| format!("attachment {} is not base64", a.filename))?;
+        attachments.push(Attachment {
+            filename: a.filename,
+            content_type: a.content_type,
+            content,
+            content_id: Some(a.content_id).filter(|c| !c.is_empty()),
+        });
+    }
+    let draft = Draft {
+        from: mailbox("From", &send.from)?,
+        to: mailboxes("To", &send.to)?,
+        cc: mailboxes("Cc", &send.cc)?,
+        reply_to: mailboxes("Reply-To", &send.reply_to)?,
+        subject: send.subject,
+        text: Some(send.text).filter(|t| !t.is_empty()),
+        html: Some(send.html).filter(|h| !h.is_empty()),
+        headers: send.headers.into_iter().collect(),
+        attachments,
+    };
+    let bcc = send.bcc.iter().map(|a| a.trim().to_owned()).collect();
+    Ok((draft, bcc, send.tags))
+}
+
+/// `POST /api/v1/send`: stores a message built from JSON fields.
+async fn send_message(State(state): Shared, body: axum::body::Bytes) -> Response {
+    let error =
+        |status: StatusCode, msg: String| (status, Json(json!({ "Error": msg }))).into_response();
+    let send: SendRequest = match serde_json::from_slice(&body) {
+        Ok(send) => send,
+        Err(e) => return error(StatusCode::BAD_REQUEST, e.to_string()),
+    };
+    let (draft, bcc, tags) = match send_draft(send) {
+        Ok(parts) => parts,
+        Err(msg) => return error(StatusCode::BAD_REQUEST, msg),
+    };
+    match store_draft(&state, &draft, &bcc, &tags).await {
+        Ok(summary) => Json(json!({ "ID": summary.id })).into_response(),
+        Err(msg) => error(StatusCode::INTERNAL_SERVER_ERROR, msg),
+    }
 }
 
 // ---------- Resend ----------

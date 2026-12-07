@@ -184,6 +184,7 @@ Core endpoints:
 | `GET /api/v1/message/{id}` | Full message, marks it read. `latest` works as ID |
 | `GET /api/v1/message/{id}/headers`, `/raw`, `/part/{PartID}` | Headers, source, attachment |
 | `POST /api/v1/message/{id}/release` `{"To":[]}` | Relay it on |
+| `POST /api/v1/send` `{"From":{"Email":""},"To":[],"Subject":"","Text":""}` | Store a mail built from JSON (returns `{"ID"}`) |
 | `GET`, `PUT /api/v1/tags` | Tags |
 | `GET /api/v1/info`, `/livez`, `/readyz` | Status |
 | `GET /view/{id}.html`, `.txt`, `.eml` | Rendered views and download |
