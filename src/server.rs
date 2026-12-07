@@ -54,18 +54,18 @@ pub async fn run(config: ServeConfig) -> Result<(), String> {
     let smtp_addr = smtp_listener.local_addr().map_err(|e| e.to_string())?;
     let http_addr = http_listener.local_addr().map_err(|e| e.to_string())?;
 
-    println!("feathermail {}", env!("CARGO_PKG_VERSION"));
-    println!(
+    crate::say!("feathermail {}", env!("CARGO_PKG_VERSION"));
+    crate::say!(
         "  SMTP  {}{}",
         smtp_addr,
         if tls.is_some() { " (STARTTLS)" } else { "" }
     );
-    println!("  Web   http://{}", display_host(http_addr));
+    crate::say!("  Web   http://{}", display_host(http_addr));
     let storage = match &config.storage {
         Some(dir) => format!("{} (max {})", dir.display(), config.max),
         None => format!("memory (max {})", config.max),
     };
-    println!("  Store {storage}");
+    crate::say!("  Store {storage}");
 
     let smtp_config = Arc::new(smtp::Config {
         hostname: config.hostname,

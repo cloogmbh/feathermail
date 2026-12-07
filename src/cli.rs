@@ -70,7 +70,10 @@ enum Command {
         #[arg(long)]
         headers: bool,
     },
-    /// Search messages: from:, to:, subject:, body:, tag:, is:unread, has:attachment, "phrase", -term
+    /// Search: from:, to:, subject:, body:, tag:, is:unread, has:attachment, "phrase", !term
+    ///
+    /// Quote the query or put it after `--` when a term starts with a dash:
+    /// feathermail search "from:shop -subject:invoice"
     Search {
         #[arg(required = true, num_args = 1..)]
         query: Vec<String>,

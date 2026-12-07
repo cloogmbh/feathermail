@@ -1,3 +1,13 @@
+/// Like `println!`, but a closed stdout (piped into `head`, detached) never
+/// takes the server down.
+#[macro_export]
+macro_rules! say {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), $($arg)*);
+    }};
+}
+
 pub mod api;
 pub mod base64;
 pub mod cli;

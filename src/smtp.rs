@@ -271,7 +271,7 @@ pub fn log_received(summary: &crate::mail::Summary) {
         .chain(&summary.bcc)
         .map(|a| a.address.as_str())
         .collect();
-    println!(
+    crate::say!(
         "received {} from {from} to {}: {}",
         summary.id,
         to.join(", "),
