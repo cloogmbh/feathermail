@@ -139,7 +139,7 @@ struct ServeArgs {
     #[arg(long, env = "FEATHERMAIL_SMTP_TLS_KEY", requires = "smtp_tls_cert")]
     smtp_tls_key: Option<PathBuf>,
     /// Where `release` sends messages: smtp://user:pass@host:587 or smtps://host:465
-    #[arg(long, env = "FEATHERMAIL_RELAY", value_parser = parse_relay)]
+    #[arg(long, env = "FEATHERMAIL_RELAY", hide_env_values = true, value_parser = parse_relay)]
     relay: Option<RelayConfig>,
     /// Hostname in the SMTP greeting
     #[arg(long, env = "FEATHERMAIL_HOSTNAME", default_value = "feathermail")]

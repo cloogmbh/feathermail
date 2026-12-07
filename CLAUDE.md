@@ -1,0 +1,22 @@
+# feathermail
+
+The product name is always written **feathermail**: lowercase, one word, in code, docs, UI and commits.
+
+A featherweight mail catcher: one static Rust binary that catches SMTP and provider API mail for development and tests. Lightness is the product, so every dependency and every resident byte needs a reason.
+
+## Gate
+
+```
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+```
+
+Zero warnings. The end-to-end tests in `tests/e2e.rs` spawn the real binary on port 0 and talk SMTP over sockets.
+
+## Conventions
+
+- The server runs on a single-threaded Tokio runtime; CLI commands stay synchronous and use the small HTTP client in `src/client.rs`.
+- The HTTP API under `/api/v1` uses PascalCase JSON and `latest` as an ID; test helpers depend on its shape, so keep it stable. Extensions (`wait`, `links`, `codes`, `/api/events` SSE, provider mocks) keep that style.
+- CLI `--json` output and exit codes (0 ok, 1 error, 2 usage, 3 not found, 4 timeout, 5 unreachable) are a stable contract for agents. `AGENTS.md` is printed by `feathermail --help-agents`; keep it in sync with the CLI.
+- Prefer about 100 lines of own code over a new crate (base64, HTTP client, link and code extraction are hand-written on purpose).
+- The web UI lives in `web/` as plain HTML, CSS and JS, compiled in with `include_str!`; rebuild to see changes.
+- Mail HTML and parts are untrusted: they are served sandboxed (CSP `sandbox`, `nosniff`), and state-changing requests from foreign origins are rejected.
