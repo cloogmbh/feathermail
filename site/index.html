@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>feathermail: catch every email your app sends in development</title>
+<meta name="description" content="feathermail is a local SMTP server and inbox for development and tests. Your app sends mail to localhost:1025, and you read it in the browser, wait for it in tests, or let your coding agent check it over MCP. One 3.3 MB binary, MIT licensed.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://feathermail.cloo-gmbh.de/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="preload" as="image" type="image/webp" href="/inbox-light-detail.webp" media="(max-width: 639px) and (prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="feathermail">
+<meta property="og:title" content="feathermail: catch every email your app sends in development">
+<meta property="og:description" content="A local SMTP server and inbox for development and tests, with a CLI for test scripts and an MCP server for coding agents. One 3.3 MB binary, MIT licensed.">
+<meta property="og:url" content="https://feathermail.cloo-gmbh.de/">
+<meta property="og:image" content="https://feathermail.cloo-gmbh.de/inbox-light.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1520">
+<meta property="og:image:alt" content="The feathermail inbox showing a sign-in mail with its detected code and a copy button">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="22" height="22">feathermail</a>
+    <nav aria-label="Main">
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/cloogmbh/feathermail">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" aria-labelledby="title">
+    <h1 id="title">Catch every email your app sends while you develop and test.</h1>
+    <p class="lede">Sign-up codes, password resets and invites land in a local inbox instead of a real one. Read them in the browser, wait for them in your tests, or let your coding agent check them over MCP.</p>
+
+    <div class="panel install" data-tabs data-group="install">
+      <div class="panel-head">
+        <div role="tablist" aria-label="Install with"><button role="tab" type="button" id="hi-t-curl" data-key="curl" aria-controls="hi-p-curl" aria-selected="true">Script</button><button role="tab" type="button" id="hi-t-brew" data-key="brew" aria-controls="hi-p-brew" aria-selected="false" tabindex="-1">Homebrew</button><button role="tab" type="button" id="hi-t-docker" data-key="docker" aria-controls="hi-p-docker" aria-selected="false" tabindex="-1">Docker</button><button role="tab" type="button" id="hi-t-cargo" data-key="cargo" aria-controls="hi-p-cargo" aria-selected="false" tabindex="-1">Cargo</button></div>
+      </div>
+      <div role="tabpanel" id="hi-p-curl" aria-labelledby="hi-t-curl"><pre><code><span class="t-m">$ </span><span data-cmd>curl -fsSL https:/<wbr>/<wbr>raw.githubusercontent.com/<wbr>cloogmbh/<wbr>feathermail/<wbr>main/<wbr>install.sh | sh</span></code></pre><div class="install-foot"><p class="panel-note">For macOS and Linux. Puts the binary on your path.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Script command">Copy</button></div></div><div role="tabpanel" id="hi-p-brew" aria-labelledby="hi-t-brew" hidden><pre><code><span class="t-m">$ </span><span data-cmd>brew install cloogmbh/<wbr>tap/<wbr>feathermail</span></code></pre><div class="install-foot"><p class="panel-note">For macOS and Linux. <code>brew services start feathermail</code> keeps it running.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Homebrew command">Copy</button></div></div><div role="tabpanel" id="hi-p-docker" aria-labelledby="hi-t-docker" hidden><pre><code><span class="t-m">$ </span><span data-cmd>docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/<wbr>cloogmbh/<wbr>feathermail</span></code></pre><div class="install-foot"><p class="panel-note">Starts the server right away. Multi-arch image for amd64 and arm64, built <code>FROM scratch</code>.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Docker command">Copy</button></div></div><div role="tabpanel" id="hi-p-cargo" aria-labelledby="hi-t-cargo" hidden><pre><code><span class="t-m">$ </span><span data-cmd>cargo install --locked --git https:/<wbr>/<wbr>github.com/<wbr>cloogmbh/<wbr>feathermail</span></code></pre><div class="install-foot"><p class="panel-note">Builds from source with a Rust toolchain.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Cargo command">Copy</button></div></div>
+    </div>
+    <p class="install-more">Binaries for Linux, macOS and Windows are on <a href="https://github.com/cloogmbh/feathermail/releases/latest">GitHub Releases</a>.</p>
+
+    <figure class="shot">
+      <picture>
+        <source media="(max-width: 639px) and (prefers-color-scheme: dark)" type="image/webp" srcset="/inbox-dark-detail.webp" width="1000" height="725">
+        <source media="(max-width: 639px)" type="image/webp" srcset="/inbox-light-detail.webp" width="1000" height="725">
+        <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/inbox-dark-1280.webp 1280w, /inbox-dark.webp 2560w" sizes="(min-width: 1184px) 1120px, calc(100vw - 64px)">
+        <source media="(prefers-color-scheme: dark)" srcset="/inbox-dark.png">
+        <source type="image/webp" srcset="/inbox-light-1280.webp 1280w, /inbox-light.webp 2560w" sizes="(min-width: 1184px) 1120px, calc(100vw - 64px)">
+        <img src="/inbox-light.png" width="2560" height="1520" fetchpriority="high" alt="The feathermail inbox with four caught mails. The open one reads “Your sign-in code is 482913”, and feathermail shows the detected code 482913 next to a copy button.">
+      </picture>
+      <figcaption>The inbox updates as mail arrives. Search by sender, recipient, subject or tag, read the HTML in a sandbox, and copy a detected code with one click.</figcaption>
+    </figure>
+  </section>
+
+  <section class="feature wrap" aria-labelledby="tests">
+    <div class="copy">
+      <h2 id="tests">Your test waits for the mail, then reads the code</h2>
+      <p><code>feathermail wait</code> blocks until a matching mail arrives and prints its ID. <code>codes</code> prints the verification code from it, best match first, and <code>links</code> prints every link.</p>
+      <p>Mail that arrived before the call counts too, so a fast app never races your test. Give each test its own recipient and runs stay apart.</p>
+      <p>Every command takes <code>--json</code> and exits with a fixed code your script can branch on: 3 when nothing is found, 4 when <code>wait</code> times out, 5 when the server is unreachable.</p>
+    </div>
+    <div class="panel" data-tabs>
+      <div class="panel-head">
+        <div role="tablist" aria-label="Test examples">
+          <button role="tab" type="button" id="t-pw" aria-controls="p-pw" aria-selected="true">Playwright</button>
+          <button role="tab" type="button" id="t-sh" aria-controls="p-sh" aria-selected="false" tabindex="-1">Shell</button>
+          <button role="tab" type="button" id="t-http" aria-controls="p-http" aria-selected="false" tabindex="-1">HTTP API</button>
+        </div>
+      </div>
+      <div role="tabpanel" id="p-pw" aria-labelledby="t-pw">
+<pre><code class="language-ts"><span class="t-k">import</span> { execFileSync } <span class="t-k">from</span> <span class="t-s">"node:child_process"</span>;
+
+<span class="t-k">const</span> email = <span class="t-s">`ana+${Date.now()}@example.com`</span>;
+<span class="t-k">await</span> page.getByLabel(<span class="t-s">"Email"</span>).fill(email);
+<span class="t-k">await</span> page.getByRole(<span class="t-s">"button"</span>, { name: <span class="t-s">"Sign up"</span> }).click();
+
+<span class="t-k">const</span> id = execFileSync(<span class="t-s">"feathermail"</span>, [
+  <span class="t-s">"wait"</span>, <span class="t-s">"--to"</span>, email, <span class="t-s">"--timeout"</span>, <span class="t-s">"30s"</span>,
+]).toString().trim();
+<span class="t-k">const</span> [code] = execFileSync(<span class="t-s">"feathermail"</span>, [<span class="t-s">"codes"</span>, id])
+  .toString().trim().split(<span class="t-s">"\n"</span>);
+
+<span class="t-k">await</span> page.getByLabel(<span class="t-s">"Code"</span>).fill(code);</code></pre>
+      </div>
+      <div role="tabpanel" id="p-sh" aria-labelledby="t-sh" hidden>
+<pre><code class="language-console"><span class="t-m">$ </span>feathermail wait --to ana@example.com --timeout 30s
+<span class="t-o">d2a8d17zr0</span>
+<span class="t-m">$ </span>feathermail codes d2a8d17zr0
+<span class="t-o">482913</span></code></pre>
+      </div>
+      <div role="tabpanel" id="p-http" aria-labelledby="t-http" hidden>
+<pre><code class="language-ts"><span class="t-k">const</span> mail = <span class="t-k">await</span> fetch(
+  <span class="t-s">`http://127.0.0.1:8025/api/v1/wait?query=to:${email}&amp;timeout=30`</span>,
+).then((r) =&gt; r.json());
+
+<span class="t-k">const</span> { Codes } = <span class="t-k">await</span> fetch(
+  <span class="t-s">`http://127.0.0.1:8025/api/v1/message/${mail.ID}/codes`</span>,
+).then((r) =&gt; r.json());</code></pre>
+        <p class="panel-note">The API mirrors the CLI and also streams new mail as Server-Sent Events.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature wrap" aria-labelledby="agents">
+    <div class="copy">
+      <h2 id="agents">Your coding agent can test the email flow end to end</h2>
+      <p>feathermail has an MCP server built in. Connect your agent once, and it can submit a sign-up form, wait for the mail and continue with the code or link inside, without you copying anything.</p>
+      <dl class="skills">
+        <div><dt>Agent skills</dt><dd>One command installs two skills for Claude Code, Codex, Cursor and other agents: <code>feathermail</code> tests an email flow, <code>feathermail-setup</code> wires a project to feathermail in development, tests and CI.</dd></div>
+      </dl>
+    </div>
+    <div class="stack">
+      <div class="panel" data-tabs>
+        <div class="panel-head">
+          <div role="tablist" aria-label="Connect an agent">
+            <button role="tab" type="button" id="t-cc" aria-controls="p-cc" aria-selected="true">Claude Code</button>
+            <button role="tab" type="button" id="t-mcp" aria-controls="p-mcp" aria-selected="false" tabindex="-1">Other MCP clients</button>
+            <button role="tab" type="button" id="t-sk" aria-controls="p-sk" aria-selected="false" tabindex="-1">Skills</button>
+          </div>
+        </div>
+        <div role="tabpanel" id="p-cc" aria-labelledby="t-cc">
+<pre><code class="language-console"><span class="t-m">$ </span>claude mcp add --transport http feathermail http://localhost:8025/mcp</code></pre>
+          <p class="panel-note">Streamable HTTP on the port the inbox already uses. Nothing else to run.</p>
+        </div>
+        <div role="tabpanel" id="p-mcp" aria-labelledby="t-mcp" hidden>
+<pre><code class="language-json">{
+  <span class="t-p">"mcpServers"</span>: {
+      <span class="t-p">"feathermail"</span>: { <span class="t-p">"url"</span>: <span class="t-s">"http://localhost:8025/mcp"</span> }
+  }
+}</code></pre>
+          <p class="panel-note">Add this to your client's MCP configuration.</p>
+        </div>
+        <div role="tabpanel" id="p-sk" aria-labelledby="t-sk" hidden>
+<pre><code class="language-console"><span class="t-m">$ </span>npx skills add cloogmbh/feathermail</code></pre>
+          <p class="panel-note">Agents without skills or MCP get the same loop from <code>feathermail --help-agents</code>.</p>
+        </div>
+      </div>
+      <dl class="tools" aria-label="MCP tools">
+        <div><dt><code>wait_for_message</code></dt><dd>Waits for a matching mail and returns its summary. Mail that already arrived counts too.</dd></div>
+        <div><dt><code>get_codes</code></dt><dd>Verification and one-time codes from a mail, best match first.</dd></div>
+        <div><dt><code>get_links</code></dt><dd>The links from the text and HTML body.</dd></div>
+        <div><dt><code>get_message</code></dt><dd>Summary and text body, or the HTML, headers or raw source.</dd></div>
+        <div><dt><code>list_messages</code></dt><dd>Caught mail, newest first, filtered with the search syntax.</dd></div>
+        <div><dt><code>delete_messages</code></dt><dd>Removes some mails or all of them.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="feature wrap" aria-labelledby="providers">
+    <div class="copy">
+      <h2 id="providers">Keep your Resend or Amazon SES code</h2>
+      <p>Apps that send through an email API keep their SDK. Point its base URL at feathermail, and every API call becomes a caught mail, tagged <code>resend</code> or <code>ses</code>.</p>
+      <p>Any API key or credentials work, so your development setup never holds a real one.</p>
+    </div>
+    <div class="panel" data-tabs>
+      <div class="panel-head">
+        <div role="tablist" aria-label="Provider examples">
+          <button role="tab" type="button" id="t-rs" aria-controls="p-rs" aria-selected="true">Resend</button>
+          <button role="tab" type="button" id="t-ses" aria-controls="p-ses" aria-selected="false" tabindex="-1">Amazon SES</button>
+        </div>
+      </div>
+      <div role="tabpanel" id="p-rs" aria-labelledby="t-rs">
+<pre><code class="language-ini"><span class="t-c"># .env for development</span>
+<span class="t-p">RESEND_API_KEY</span>=<span class="t-s">re_dev</span>
+<span class="t-p">RESEND_BASE_URL</span>=<span class="t-s">http://127.0.0.1:8025/resend</span></code></pre>
+        <p class="panel-note">The Node and PHP SDKs read <code>RESEND_BASE_URL</code>, the Python SDK reads <code>RESEND_API_URL</code>.</p>
+      </div>
+      <div role="tabpanel" id="p-ses" aria-labelledby="t-ses" hidden>
+<pre><code class="language-ts"><span class="t-k">import</span> { SESv2Client } <span class="t-k">from</span> <span class="t-s">"@aws-sdk/client-sesv2"</span>;
+
+<span class="t-k">const</span> ses = <span class="t-k">new</span> SESv2Client({
+  region: <span class="t-s">"eu-central-1"</span>,
+  endpoint: <span class="t-s">"http://127.0.0.1:8025/ses"</span>,
+  credentials: { accessKeyId: <span class="t-s">"dev"</span>, secretAccessKey: <span class="t-s">"dev"</span> },
+});</code></pre>
+        <p class="panel-note">SES v1 and v2. SDKs that read <code>AWS_ENDPOINT_URL_SESV2</code> need no code change.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="small wrap" aria-labelledby="light">
+    <div class="small-head">
+      <h2 id="light">Small enough to leave running all day</h2>
+      <p>feathermail is one static Rust binary on a single thread. Start it once in the morning and forget it is there.</p>
+    </div>
+    <dl class="specs">
+      <div><dt>Binary</dt><dd>3.3 MB</dd></div>
+      <div><dt>Memory when idle</dt><dd>under 4 MB</dd></div>
+      <div><dt>Docker image</dt><dd>3.3 MB</dd></div>
+      <div><dt>Threads</dt><dd>1</dd></div>
+    </dl>
+    <ul class="details">
+      <li><h3>SMTP server</h3><p>Accepts <code>AUTH PLAIN</code>, <code>LOGIN</code> and <code>CRAM-MD5</code> with any credentials, and offers <code>STARTTLS</code> when you turn it on.</p></li>
+      <li><h3>Full MIME parsing</h3><p>Text, HTML, attachments, inline images, headers and raw source. Envelope recipients missing from To and Cc show up as Bcc.</p></li>
+      <li><h3>Search</h3><p><code>from:</code>, <code>to:</code>, <code>subject:</code>, <code>tag:</code>, <code>has:attachment</code> and negation, the same in the inbox, the CLI and the API.</p></li>
+      <li><h3>Storage</h3><p>In memory, keeping the newest 500 by default, or as plain <code>.eml</code> files that survive restarts and open in any mail client.</p></li>
+      <li><h3>Release to a real inbox</h3><p>Send a caught mail on to a real SMTP server when you want to see how it looks in a real inbox.</p></li>
+      <li><h3>Local by default</h3><p>Listens on <code>127.0.0.1</code> only, renders mail HTML in a sandbox, and rejects changes from other origins.</p></li>
+    </ul>
+  </section>
+
+  <section class="start wrap" id="install" aria-labelledby="install-title">
+    <h2 id="install-title">Install and start</h2>
+    <ol class="steps">
+      <li>
+        <h3><span>1</span>Install</h3>
+    <div class="panel install" data-tabs data-group="install">
+      <div class="panel-head">
+        <div role="tablist" aria-label="Install with"><button role="tab" type="button" id="si-t-curl" data-key="curl" aria-controls="si-p-curl" aria-selected="true">Script</button><button role="tab" type="button" id="si-t-brew" data-key="brew" aria-controls="si-p-brew" aria-selected="false" tabindex="-1">Homebrew</button><button role="tab" type="button" id="si-t-docker" data-key="docker" aria-controls="si-p-docker" aria-selected="false" tabindex="-1">Docker</button><button role="tab" type="button" id="si-t-cargo" data-key="cargo" aria-controls="si-p-cargo" aria-selected="false" tabindex="-1">Cargo</button></div>
+      </div>
+      <div role="tabpanel" id="si-p-curl" aria-labelledby="si-t-curl"><pre><code><span class="t-m">$ </span><span data-cmd>curl -fsSL https:/<wbr>/<wbr>raw.githubusercontent.com/<wbr>cloogmbh/<wbr>feathermail/<wbr>main/<wbr>install.sh | sh</span></code></pre><div class="install-foot"><p class="panel-note">For macOS and Linux. Puts the binary on your path.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Script command">Copy</button></div></div><div role="tabpanel" id="si-p-brew" aria-labelledby="si-t-brew" hidden><pre><code><span class="t-m">$ </span><span data-cmd>brew install cloogmbh/<wbr>tap/<wbr>feathermail</span></code></pre><div class="install-foot"><p class="panel-note">For macOS and Linux. <code>brew services start feathermail</code> keeps it running.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Homebrew command">Copy</button></div></div><div role="tabpanel" id="si-p-docker" aria-labelledby="si-t-docker" hidden><pre><code><span class="t-m">$ </span><span data-cmd>docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/<wbr>cloogmbh/<wbr>feathermail</span></code></pre><div class="install-foot"><p class="panel-note">Starts the server right away. Multi-arch image for amd64 and arm64, built <code>FROM scratch</code>.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Docker command">Copy</button></div></div><div role="tabpanel" id="si-p-cargo" aria-labelledby="si-t-cargo" hidden><pre><code><span class="t-m">$ </span><span data-cmd>cargo install --locked --git https:/<wbr>/<wbr>github.com/<wbr>cloogmbh/<wbr>feathermail</span></code></pre><div class="install-foot"><p class="panel-note">Builds from source with a Rust toolchain.</p><button class="btn copy" type="button" data-copy aria-label="Copy the Cargo command">Copy</button></div></div>
+    </div>
+    <p class="install-more">Binaries for Linux, macOS and Windows are on <a href="https://github.com/cloogmbh/feathermail/releases/latest">GitHub Releases</a>.</p>
+      </li>
+      <li>
+        <h3><span>2</span>Start the server</h3>
+        <pre><code class="language-console"><span class="t-m">$ </span>feathermail serve</code></pre>
+        <p>SMTP listens on <code>localhost:1025</code>, the inbox and API on <a href="http://localhost:8025">localhost:8025</a>. With Homebrew, <code>brew services start feathermail</code> keeps it running in the background.</p>
+      </li>
+      <li>
+        <h3><span>3</span>Point your app at it</h3>
+        <div class="panel" data-tabs>
+          <div class="panel-head">
+            <div role="tablist" aria-label="Framework examples">
+              <button role="tab" type="button" id="t-lv" aria-controls="p-lv" aria-selected="true">Laravel</button>
+              <button role="tab" type="button" id="t-nd" aria-controls="p-nd" aria-selected="false" tabindex="-1">Node</button>
+              <button role="tab" type="button" id="t-dj" aria-controls="p-dj" aria-selected="false" tabindex="-1">Django</button>
+              <button role="tab" type="button" id="t-rb" aria-controls="p-rb" aria-selected="false" tabindex="-1">Rails</button>
+            </div>
+          </div>
+          <div role="tabpanel" id="p-lv" aria-labelledby="t-lv">
+<pre><code class="language-ini"><span class="t-p">MAIL_MAILER</span>=<span class="t-s">smtp</span>
+<span class="t-p">MAIL_HOST</span>=<span class="t-s">127.0.0.1</span>
+<span class="t-p">MAIL_PORT</span>=<span class="t-s">1025</span></code></pre>
+          </div>
+          <div role="tabpanel" id="p-nd" aria-labelledby="t-nd" hidden>
+<pre><code class="language-ts"><span class="t-k">import</span> nodemailer <span class="t-k">from</span> <span class="t-s">"nodemailer"</span>;
+
+<span class="t-k">const</span> transport = nodemailer.createTransport({ host: <span class="t-s">"127.0.0.1"</span>, port: <span class="t-n">1025</span> });</code></pre>
+          </div>
+          <div role="tabpanel" id="p-dj" aria-labelledby="t-dj" hidden>
+<pre><code class="language-python">EMAIL_HOST = <span class="t-s">"127.0.0.1"</span>
+EMAIL_PORT = <span class="t-n">1025</span></code></pre>
+          </div>
+          <div role="tabpanel" id="p-rb" aria-labelledby="t-rb" hidden>
+<pre><code class="language-ruby">config.action_mailer.delivery_method = <span class="t-n">:smtp</span>
+config.action_mailer.smtp_settings = { address: <span class="t-s">"127.0.0.1"</span>, port: <span class="t-n">1025</span> }</code></pre>
+          </div>
+        </div>
+        <p>The connection needs no TLS and no credentials. The <a href="/docs/#recipes">recipes</a> cover Docker Compose, GitHub Actions and more.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="open wrap" aria-labelledby="open-title">
+    <h2 id="open-title">Open source under the MIT license</h2>
+    <p>feathermail is built in the open by cloo GmbH in Germany. Read the code, report a bug or send a pull request on GitHub.</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/cloogmbh/feathermail">View on GitHub</a>
+      <a class="button" href="/docs/">Read the docs</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p>MIT licensed. Made by <a href="https://cloo-gmbh.de">cloo GmbH</a>.</p>
+    <nav aria-label="Footer">
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/cloogmbh/feathermail">GitHub</a>
+      <a href="https://github.com/cloogmbh/feathermail/releases/latest">Releases</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+const tabSets = document.querySelectorAll("[data-tabs]");
+function select(tab) {
+  const list = tab.closest("[role=tablist]");
+  for (const t of list.querySelectorAll("[role=tab]")) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  }
+}
+for (const set of tabSets) {
+  const tabs = [...set.querySelectorAll("[role=tab]")];
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      select(tab);
+      const group = set.dataset.group;
+      if (group) {
+        for (const other of document.querySelectorAll(`[data-group="${group}"] [data-key="${tab.dataset.key}"]`)) select(other);
+      }
+    });
+    tab.addEventListener("keydown", (e) => {
+      const i = tabs.indexOf(tab);
+      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      target.focus();
+      target.click();
+    });
+  }
+}
+for (const b of document.querySelectorAll("[data-copy]")) {
+  b.addEventListener("click", async () => {
+    const panel = b.closest("[role=tabpanel]");
+    const text = panel.querySelector("[data-cmd]").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      b.textContent = "Copied";
+    } catch {
+      getSelection().selectAllChildren(panel.querySelector("[data-cmd]"));
+      b.textContent = "Selected";
+    }
+    clearTimeout(b.timer);
+    b.timer = setTimeout(() => (b.textContent = "Copy"), 1600);
+  });
+}
+</script>
+</body>
+</html>

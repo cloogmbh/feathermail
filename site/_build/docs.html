@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs · feathermail</title>
+<meta name="description" content="Install and run feathermail, use its CLI in tests, configure storage, TLS and relay, call the HTTP API, mock Resend and Amazon SES, and connect AI coding agents over MCP.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://feathermail.cloo-gmbh.de/docs/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="feathermail">
+<meta property="og:title" content="feathermail docs">
+<meta property="og:description" content="Install feathermail, use its CLI in tests, call the HTTP API, mock Resend and Amazon SES, and connect AI coding agents over MCP.">
+<meta property="og:url" content="https://feathermail.cloo-gmbh.de/docs/">
+<meta property="og:image" content="https://feathermail.cloo-gmbh.de/inbox-light.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1520">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body class="docs-page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="22" height="22">feathermail</a>
+    <nav aria-label="Main">
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="https://github.com/cloogmbh/feathermail">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs">
+  <details class="toc-mobile">
+    <summary><span>Contents</span></summary>
+    <nav aria-label="Documentation">
+      <ol>
+{{nav}}
+      </ol>
+    </nav>
+  </details>
+  <nav class="toc" aria-label="Documentation">
+    <ol>
+{{nav}}
+    </ol>
+  </nav>
+  <main id="main" class="prose">
+<h1>Documentation</h1>
+{{content}}
+  </main>
+</div>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p>MIT licensed. Made by <a href="https://cloo-gmbh.de">cloo GmbH</a>.</p>
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="https://github.com/cloogmbh/feathermail">GitHub</a>
+      <a href="https://github.com/cloogmbh/feathermail/releases/latest">Releases</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+const details = document.querySelector(".toc-mobile");
+const label = details.querySelector("summary span");
+details.addEventListener("click", (e) => {
+  if (e.target.closest("a")) details.open = false;
+});
+const links = new Map([...document.querySelectorAll(".toc > ol > li > a")].map((a) => [a.hash.slice(1), a]));
+const seen = new Set();
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id);
+  const current = [...links.keys()].find((id) => seen.has(id));
+  if (!current) return;
+  for (const [id, a] of links) {
+    const on = id === current;
+    if (on && !a.hasAttribute("aria-current")) requestAnimationFrame(() => a.scrollIntoView({ block: "nearest" }));
+    a.toggleAttribute("aria-current", on);
+    a.parentElement.classList.toggle("open", on);
+    if (on) label.textContent = a.textContent;
+  }
+}, { rootMargin: "0px 0px -70% 0px" });
+for (const id of links.keys()) io.observe(document.getElementById(id));
+</script>
+</body>
+</html>

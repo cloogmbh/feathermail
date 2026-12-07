@@ -1,0 +1,4 @@
+_build
+.assetsignore
+wrangler.jsonc
+.wrangler
