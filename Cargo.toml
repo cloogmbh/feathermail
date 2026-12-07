@@ -1,13 +1,16 @@
 [package]
 name = "feathermail"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "A featherweight local mail catcher for development and tests"
 license = "MIT"
 repository = "https://github.com/cloogmbh/feathermail"
+homepage = "https://feathermail.cloo-gmbh.de"
+documentation = "https://feathermail.cloo-gmbh.de/docs/"
 readme = "README.md"
-keywords = ["smtp", "email", "testing", "mail-catcher"]
+keywords = ["smtp", "email", "testing", "mail-catcher", "mcp"]
+include = ["/src", "/web", "/AGENTS.md", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 categories = ["command-line-utilities", "development-tools::testing", "email"]
 
 [dependencies]
