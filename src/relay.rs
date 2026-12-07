@@ -155,13 +155,20 @@ async fn deliver<S: AsyncRead + AsyncWrite + Unpin>(
     from: &str,
     to: &[String],
     raw: &[u8],
+    encrypted: bool,
 ) -> io::Result<()> {
     if let (Some(user), Some(pass)) = (&config.username, &config.password) {
+        if !encrypted && !is_loopback(&config.host) {
+            return Err(err(
+                "relay offers no TLS; refusing to send credentials in clear text (use smtps:// or a server with STARTTLS)",
+            ));
+        }
         let auth = caps
             .iter()
             .find(|c| c.to_ascii_uppercase().starts_with("AUTH"))
-            .map(|c| c.to_ascii_uppercase());
-        if auth.as_deref().is_some_and(|a| a.contains("PLAIN")) || auth.is_none() {
+            .map(|c| c.to_ascii_uppercase())
+            .ok_or_else(|| err("relay does not offer AUTH but credentials were given"))?;
+        if auth.contains("PLAIN") {
             let token = base64::encode(format!("\0{user}\0{pass}").as_bytes());
             command(io, &format!("AUTH PLAIN {token}"), 235).await?;
         } else {
@@ -206,7 +213,7 @@ async fn send_inner(config: &RelayConfig, from: &str, to: &[String], raw: &[u8])
     if config.implicit_tls {
         let mut io = BufReader::new(connector.connect(server_name, tcp).await?);
         let caps = session(&mut io).await?;
-        return deliver(&mut io, &caps, config, from, to, raw).await;
+        return deliver(&mut io, &caps, config, from, to, raw, true).await;
     }
     let mut io = BufReader::new(tcp);
     let caps = session(&mut io).await?;
@@ -214,12 +221,35 @@ async fn send_inner(config: &RelayConfig, from: &str, to: &[String], raw: &[u8])
         command(&mut io, "STARTTLS", 220).await?;
         let mut io = BufReader::new(connector.connect(server_name, io.into_inner()).await?);
         let caps = command(&mut io, "EHLO feathermail", 250).await?;
-        return deliver(&mut io, &caps, config, from, to, raw).await;
+        return deliver(&mut io, &caps, config, from, to, raw, true).await;
     }
-    deliver(&mut io, &caps, config, from, to, raw).await
+    deliver(&mut io, &caps, config, from, to, raw, false).await
+}
+
+fn is_loopback(host: &str) -> bool {
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+/// Rejects anything that could smuggle extra SMTP commands into MAIL or RCPT.
+fn valid_address(addr: &str) -> bool {
+    !addr
+        .chars()
+        .any(|c| c.is_control() || matches!(c, '<' | '>' | ' '))
 }
 
 pub async fn send(config: &RelayConfig, from: &str, to: &[String], raw: &[u8]) -> io::Result<()> {
+    if let Some(bad) = std::iter::once(from)
+        .chain(to.iter().map(String::as_str))
+        .find(|a| !valid_address(a))
+    {
+        return Err(err(format!("invalid address {bad:?}")));
+    }
+    if to.iter().any(|a| a.is_empty()) {
+        return Err(err("empty recipient address"));
+    }
     tokio::time::timeout(TIMEOUT, send_inner(config, from, to, raw))
         .await
         .map_err(|_| err("relay timed out"))?
@@ -242,6 +272,19 @@ mod tests {
         let c: RelayConfig = "smtps://smtp.example.com".parse().unwrap();
         assert_eq!((c.port, c.implicit_tls, c.username), (465, true, None));
         assert!("http://x".parse::<RelayConfig>().is_err());
+    }
+
+    #[test]
+    fn rejects_injected_addresses() {
+        assert!(valid_address("a@b.c"));
+        assert!(valid_address(""));
+        assert!(!valid_address("a@b.c>\r\nRCPT TO:<x@y.z"));
+        assert!(!valid_address("a@b.c> SIZE=1"));
+        assert!(
+            is_loopback("127.0.0.1")
+                && is_loopback("localhost")
+                && !is_loopback("smtp.example.com")
+        );
     }
 
     #[test]

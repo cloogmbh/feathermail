@@ -459,10 +459,15 @@ fn status(ctx: &Ctx) -> CliResult {
         ctx.print(&info);
     } else {
         println!(
-            "feathermail {} at {}: {} messages, {} unread, storage {}",
+            "feathermail {} at {}: {} {}, {} unread, storage {}",
             info["Version"].as_str().unwrap_or("?"),
             ctx.client.base_url(),
             info["Messages"],
+            if info["Messages"] == 1 {
+                "message"
+            } else {
+                "messages"
+            },
             info["Unread"],
             info["Storage"].as_str().unwrap_or("?"),
         );

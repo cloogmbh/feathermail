@@ -98,7 +98,42 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/events", get(events))
         .route("/view/{file}", get(view))
         .merge(crate::providers::router())
+        .layer(axum::middleware::from_fn(guard))
         .with_state(state)
+}
+
+/// Blocks cross-site browser requests that change state (CSRF from any page the
+/// developer visits) and stops browsers from sniffing message content as HTML.
+async fn guard(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let headers = request.headers();
+    let writes = !matches!(
+        *request.method(),
+        axum::http::Method::GET | axum::http::Method::HEAD
+    );
+    let cross_site = headers
+        .get("sec-fetch-site")
+        .is_some_and(|v| v.as_bytes() == b"cross-site");
+    let foreign_origin = headers.get(header::ORIGIN).is_some_and(|origin| {
+        let origin = origin.to_str().unwrap_or_default();
+        let host = headers
+            .get(header::HOST)
+            .and_then(|h| h.to_str().ok())
+            .unwrap_or_default();
+        origin.split_once("://").map(|(_, rest)| rest) != Some(host)
+    });
+    if writes && (cross_site || foreign_origin) {
+        return (
+            StatusCode::FORBIDDEN,
+            "cross-origin requests are not allowed",
+        )
+            .into_response();
+    }
+    let mut response = next.run(request).await;
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response
 }
 
 async fn asset(content_type: &'static str, body: &'static str) -> Response {
@@ -277,19 +312,48 @@ async fn raw(State(state): Shared, Path(id): Path<String>) -> ApiResult {
         .into_response())
 }
 
+const INLINE_TYPES: &[&str] = &[
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "image/avif",
+    "image/bmp",
+];
+
 async fn part(State(state): Shared, Path((id, part)): Path<(String, String)>) -> ApiResult {
     let msg = load(&state, &id).await?;
     let data = mail::part(&msg.raw, &part)
         .ok_or(ApiError(StatusCode::NOT_FOUND, "part not found".into()))?;
-    let name = data.file_name.replace(['"', '\\', '\r', '\n'], "_");
-    let disposition = HeaderValue::from_str(&format!("inline; filename=\"{name}\""))
-        .unwrap_or(HeaderValue::from_static("inline"));
+    let name: String = data
+        .file_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_graphic() && c != '"' && c != '\\' || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    // Only raster images render inline; anything else (HTML, SVG, PDF) downloads.
+    let inline = INLINE_TYPES.contains(&data.content_type.as_str());
+    let disposition = HeaderValue::from_str(&format!(
+        "{}; filename=\"{name}\"; filename*=UTF-8''{}",
+        if inline { "inline" } else { "attachment" },
+        crate::client::encode_component(&data.file_name)
+    ))
+    .unwrap_or(HeaderValue::from_static("attachment"));
     let content_type = HeaderValue::from_str(&data.content_type)
         .unwrap_or(HeaderValue::from_static("application/octet-stream"));
     Ok((
         [
             (header::CONTENT_TYPE, content_type),
             (header::CONTENT_DISPOSITION, disposition),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                HeaderValue::from_static("sandbox; default-src 'none'"),
+            ),
         ],
         data.body,
     )
