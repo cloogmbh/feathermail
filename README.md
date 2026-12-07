@@ -6,7 +6,7 @@
 
 <p align="center">
   Catch every email your app sends while you develop and test.<br>
-  One static binary, about 3 MB, under 4 MB of RAM.
+  One static binary of about 4 MB, using about 4 MB of RAM.
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@ Your app sends mail over SMTP, or through the Resend or Amazon SES SDK. featherm
 - **Built for tests.** `feathermail wait` blocks until the mail arrives, `codes` pulls out the verification code, `links` lists every link.
 - **Ready for agents.** A built-in MCP server and agent skills let coding agents test sign-up and reset flows on their own.
 - **Works with provider SDKs.** Keep Resend or Amazon SES in your code and change only the base URL.
-- **Light.** One thread, a 3.3 MB binary, a 3.3 MB Docker image built `FROM scratch`.
+- **Light.** One thread, a 4 MB binary, a 4 MB Docker image built `FROM scratch`.
 
 ## Install
 

@@ -1,0 +1,666 @@
+# feathermail
+
+Source: https://github.com/cloogmbh/feathermail/
+Website: https://feathermail.cloo-gmbh.de/
+
+
+<!-- README.md -->
+
+Your app sends mail over SMTP, or through the Resend or Amazon SES SDK. feathermail catches it instead of delivering it, and you read it in the browser, through a JSON API, with a CLI made for test scripts, or through the built-in MCP server for AI coding agents.
+
+- **Nothing to set up.** Start it, point your app at `localhost:1025`, open `localhost:8025`.
+- **Built for tests.** `feathermail wait` blocks until the mail arrives, `codes` pulls out the verification code, `links` lists every link.
+- **Ready for agents.** A built-in MCP server and agent skills let coding agents test sign-up and reset flows on their own.
+- **Works with provider SDKs.** Keep Resend or Amazon SES in your code and change only the base URL.
+- **Light.** One thread, a 4 MB binary, a 4 MB Docker image built `FROM scratch`.
+
+## Install
+
+Homebrew:
+
+```sh
+brew install cloogmbh/tap/feathermail
+```
+
+Install script for macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cloogmbh/feathermail/main/install.sh | sh
+```
+
+Docker:
+
+```sh
+docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail
+```
+
+Or download a binary for Linux, macOS or Windows from the [latest release](https://github.com/cloogmbh/feathermail/releases/latest), or build it with Cargo:
+
+```sh
+cargo install --locked --git https://github.com/cloogmbh/feathermail
+```
+
+## Quickstart
+
+```sh
+feathermail serve
+```
+
+SMTP now listens on `localhost:1025` (no TLS, any or no credentials) and the inbox is at http://localhost:8025. Send a mail from your app, then:
+
+```sh
+feathermail list                                      # newest first
+feathermail wait --to ana@example.com --timeout 30s   # blocks until it arrives, prints its ID
+feathermail codes                                     # verification codes in the newest mail
+feathermail links                                     # every link in it
+```
+
+## In your tests
+
+A Playwright test that signs up and enters the code from the mail:
+
+```ts
+import { execFileSync } from "node:child_process";
+
+const id = execFileSync("feathermail", ["wait", "--to", email, "--timeout", "30s"]).toString().trim();
+const [code] = execFileSync("feathermail", ["codes", id]).toString().trim().split("\n");
+await page.getByLabel("Code").fill(code);
+```
+
+Every command takes `--json` and uses fixed exit codes, so scripts and agents can rely on the output. `wait` also returns mail that arrived before the call, so a fast app never races your test. [More recipes](docs/recipes.md) cover Laravel, Node, Next.js and GitHub Actions.
+
+## For AI coding agents
+
+Connect the MCP server that every running feathermail serves at `/mcp`:
+
+```sh
+claude mcp add --transport http feathermail http://localhost:8025/mcp
+```
+
+Agents then get tools such as `wait_for_message`, `get_codes` and `get_links`. Other clients take the same URL, see [MCP](docs/mcp.md).
+
+To teach your agent the whole workflow, from wiring a project to feathermail to testing its email flows, install the agent skills:
+
+```sh
+npx skills add cloogmbh/feathermail
+```
+
+## Features
+
+- **SMTP server** with `AUTH PLAIN`, `LOGIN` and `CRAM-MD5` (any credentials pass), optional `STARTTLS`, `SIZE`, `PIPELINING`, `8BITMIME` and `SMTPUTF8`.
+- **Full MIME parsing**: text, HTML, attachments, inline images, headers and raw source. Envelope recipients missing from To and Cc show up as Bcc.
+- **Web UI** with a live inbox, search, a sandboxed HTML view and a copy button for detected codes. Light and dark mode.
+- **Storage** in memory with a limit, or as plain `.eml` files you can grep or open in any mail client.
+- **JSON API** with long polling and Server-Sent Events for live updates.
+- **Provider mocks** for Resend and Amazon SES (v1 and v2), plus a JSON send endpoint.
+- **Release** a caught mail to a real SMTP server when you want to see it in a real inbox.
+
+## Security
+
+feathermail is a development tool and has no login. The binary listens on localhost only, mail HTML is rendered in a sandbox, and requests from other origins cannot change anything, so a web page you visit cannot clear your inbox or use your relay. Do not expose it to the internet without a proxy that adds authentication. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+
+<!-- docs/cli.md -->
+
+# CLI
+
+`feathermail serve` runs the server. Every other command is a client that talks to a running server at `--url` or `FEATHERMAIL_URL` (default `http://127.0.0.1:8025`).
+
+| Command | Does |
+|---|---|
+| `serve` | Starts SMTP, web UI and API (see [configuration](configuration.md)) |
+| `status` | Checks that the server runs and shows counts |
+| `list [-n 20] [--unread]` | Newest messages |
+| `show [ID] [--raw\|--html\|--headers]` | One message, the newest by default |
+| `search QUERY` | Messages matching a query |
+| `wait [QUERY] [--to] [--from] [--subject] [--contains] [--timeout 30s] [--since 1m\|--new]` | Blocks until a match exists, prints its ID |
+| `codes [ID]` | Verification and one-time codes, best first |
+| `links [ID]` | Every link |
+| `delete ID...`, `clear` | Removes messages |
+| `open [ID]` | Opens the web UI in the browser |
+| `release ID [--to addr]` | Sends a caught mail on through `--relay` |
+| `tag ID TAG...` | Replaces the tags of a message |
+
+IDs accept `latest`, which is the default for `show`, `codes` and `links`.
+
+## Waiting for a mail
+
+```sh
+ID=$(feathermail wait --to ana@example.com --subject verify --timeout 30s)
+```
+
+`wait` returns the newest matching message, including messages that arrived before the call, so a fast app cannot race your test. To keep tests apart, use a unique recipient per test, pass `--new` to accept only mail that arrives after the call, pass `--since 1m` to limit how far back it looks, or run `feathermail clear` before the step.
+
+## Search syntax
+
+`search` and the positional query of `wait` share one syntax:
+
+| Term | Matches |
+|---|---|
+| `from:ana` | Sender name or address, including the envelope sender |
+| `to:ana@example.com` | To, Cc, Bcc and envelope recipients |
+| `subject:invoice` | Subject |
+| `body:welcome` | Text and HTML body |
+| `tag:auth` | Tag |
+| `message-id:abc` | Message-ID header |
+| `is:unread`, `is:read`, `is:tagged` | Read state, or any tag set |
+| `has:attachment` | Messages with attachments |
+| `"exact phrase"` | A phrase anywhere |
+| `!term` or `-term` | Negates a term |
+
+Quote the whole query when it contains spaces or starts with a dash: `feathermail search "to:ana !subject:invoice"`.
+
+## Output and exit codes
+
+Every command accepts `--json` for stable, PascalCase output shaped like the [API](api.md). Plain output is short and line based, so it pipes well.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | OK |
+| `1` | Error |
+| `2` | Usage error |
+| `3` | Not found (no such message, no codes, no links) |
+| `4` | `wait` timed out |
+| `5` | Server unreachable |
+
+Run `feathermail --help-agents` for a compact guide written for AI coding agents.
+
+
+<!-- docs/configuration.md -->
+
+# Configuration
+
+`feathermail serve` takes flags, and each flag has an environment variable.
+
+| Flag | Environment variable | Default |
+|---|---|---|
+| `--smtp` | `FEATHERMAIL_SMTP` | `127.0.0.1:1025` |
+| `--http` | `FEATHERMAIL_HTTP` | `127.0.0.1:8025` |
+| `--max` | `FEATHERMAIL_MAX` | `500` (`0` keeps everything) |
+| `--storage` | `FEATHERMAIL_STORAGE` | memory only |
+| `--smtp-max-size` | `FEATHERMAIL_SMTP_MAX_SIZE` | `25` (MB) |
+| `--smtp-tls` | `FEATHERMAIL_SMTP_TLS` | off |
+| `--smtp-tls-cert`, `--smtp-tls-key` | `FEATHERMAIL_SMTP_TLS_CERT`, `FEATHERMAIL_SMTP_TLS_KEY` | self-signed |
+| `--relay` | `FEATHERMAIL_RELAY` | none |
+| `--relay-insecure` | `FEATHERMAIL_RELAY_INSECURE` | off |
+| `--hostname` | `FEATHERMAIL_HOSTNAME` | `feathermail` |
+| `--quiet` | `FEATHERMAIL_QUIET` | off |
+
+Client commands find the server through `--url` or `FEATHERMAIL_URL` (default `http://127.0.0.1:8025`).
+
+## Listening addresses
+
+The binary listens on `127.0.0.1` only, because feathermail has no login. To reach it from other machines, bind to another address on purpose (`--http 0.0.0.0:8025`) and put a proxy with authentication in front of the web UI. On a loopback address, requests are only answered when their host name is `localhost`, a `*.localhost` name or a loopback IP, which stops DNS rebinding pages from reading the inbox. The Docker image listens on all interfaces inside the container, so the port mapping decides who can reach it.
+
+## Storage
+
+By default, messages live in memory and the oldest go first once `--max` is reached. With `--storage DIR`, each message is written as `<id>.eml` plus a small `<id>.json` with its metadata, and the inbox survives restarts. The files are plain mail, so you can grep them or open them in any mail client. Search always runs in memory.
+
+## SMTP
+
+The SMTP server supports `AUTH PLAIN`, `LOGIN` and `CRAM-MD5` (any credentials pass), `SIZE`, `PIPELINING`, `8BITMIME` and `SMTPUTF8`. Messages larger than `--smtp-max-size` are rejected, and JSON bodies of the provider mocks follow the same limit.
+
+`--smtp-tls` offers `STARTTLS` with a self-signed certificate created at startup. Pass `--smtp-tls-cert` and `--smtp-tls-key` with PEM files to use your own certificate. Clients that do not ask for TLS keep working in plain text.
+
+## Releasing mail to a real server
+
+`--relay smtp://user:pass@host:587` (or `smtps://host:465`) lets you send a caught message on with `feathermail release ID` or the API. `STARTTLS` is used whenever the upstream offers it, and credentials only travel encrypted. Add `--relay-insecure` for an upstream with a self-signed certificate.
+
+## Docker
+
+```sh
+docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail
+```
+
+Keep messages across restarts with a volume:
+
+```sh
+docker run --rm -p 1025:1025 -p 8025:8025 \
+  -v feathermail:/data -e FEATHERMAIL_STORAGE=/data \
+  ghcr.io/cloogmbh/feathermail
+```
+
+Images for `linux/amd64` and `linux/arm64` are published for every release as `X.Y.Z`, `X.Y` and `latest`. The image is built `FROM scratch` with a static binary, runs as an unprivileged user and has a health check.
+
+Docker Compose:
+
+```yaml
+services:
+  mail:
+    image: ghcr.io/cloogmbh/feathermail:0.2
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+```
+
+Other services in the same Compose project reach it at `mail:1025`.
+
+
+<!-- docs/api.md -->
+
+# API
+
+The web UI runs on a JSON API at `http://localhost:8025`. Responses use PascalCase keys, and every message ID also accepts `latest`.
+
+## Messages
+
+| Method and path | Does |
+|---|---|
+| `GET /api/v1/messages?start&limit` | Lists messages, newest first |
+| `GET /api/v1/search?query&start&limit` | Searches with the [query syntax](cli.md#search-syntax) |
+| `DELETE /api/v1/search?query` | Deletes every match |
+| `PUT /api/v1/messages` `{"IDs":[],"Read":true}` | Marks messages read or unread (no IDs: all) |
+| `DELETE /api/v1/messages` `{"IDs":[]}` | Deletes messages (no body: all) |
+| `GET /api/v1/message/{id}` | Full message, and marks it read |
+| `GET /api/v1/message/{id}/headers` | Headers |
+| `GET /api/v1/message/{id}/raw` | Raw source |
+| `GET /api/v1/message/{id}/part/{PartID}` | One attachment or inline part |
+| `GET /api/v1/message/{id}/links` | Every link in the message |
+| `GET /api/v1/message/{id}/codes` | Verification and one-time codes, best first |
+| `POST /api/v1/message/{id}/release` `{"To":[]}` | Sends the message on through the configured relay |
+| `POST /api/v1/send` | Stores a message built from JSON, see [provider mocks](providers.md#send-api) |
+| `GET /api/v1/tags` | All tags in use |
+| `PUT /api/v1/tags` `{"IDs":[],"Tags":[]}` | Replaces the tags of messages |
+| `GET /view/{id}.html`, `.txt`, `.eml` | Rendered views and download |
+
+## Waiting
+
+`GET /api/v1/wait?query&timeout&since&new` is a long poll. It answers with the summary of the first matching message (`ID`, `From`, `To`, `Subject` and so on), or with `408` once `timeout` seconds have passed. Like `feathermail wait`, it also returns messages that arrived before the call unless `new` is set.
+
+```sh
+curl "http://localhost:8025/api/v1/wait?query=to:ana@example.com&timeout=30"
+```
+
+## Live events
+
+`GET /api/events` is a Server-Sent Events stream with `new`, `update`, `delete` and `truncate` events. The web UI uses it to update the inbox without polling.
+
+## Status
+
+| Method and path | Does |
+|---|---|
+| `GET /api/v1/info` | Version, message counts, tags, storage mode and SMTP port |
+| `GET /livez`, `GET /readyz` | Health checks |
+
+## MCP
+
+`POST /mcp` is a Model Context Protocol endpoint for AI coding agents. See [MCP](mcp.md).
+
+## Requests from browsers
+
+Requests that change something are rejected when they come from another origin, so a web page you visit cannot clear your inbox or release mail through your relay. Scripts, test runners and the CLI send no `Origin` header and are not affected.
+
+
+<!-- docs/providers.md -->
+
+# Provider mocks
+
+Apps that send through an email API instead of SMTP keep their SDK. Point the SDK's base URL at feathermail, and every API call becomes a caught message. Any API key or credentials work.
+
+| Provider | Point the SDK at | Endpoints |
+|---|---|---|
+| Resend | `RESEND_BASE_URL=http://localhost:8025/resend` (Node, PHP), `RESEND_API_URL` (Python) | `POST /emails`, `POST /emails/batch`, `GET /emails/{id}` |
+| Amazon SES v1 | endpoint `http://localhost:8025/ses` | `SendEmail`, `SendRawEmail` |
+| Amazon SES v2 | endpoint `http://localhost:8025/ses` | `SendEmail` with `Simple`, `Raw` or `Template` content |
+
+Messages are tagged `resend` or `ses`, and Resend tags become `name:value` tags. Templates are not rendered: the message shows the template name and its data. Resend attachments given by a remote `path` are skipped, because fetching them would mean outbound requests.
+
+## Resend
+
+```ini
+RESEND_API_KEY=re_dev
+RESEND_BASE_URL=http://127.0.0.1:8025/resend
+```
+
+The Resend SDKs for Node and PHP read `RESEND_BASE_URL`, the Python SDK reads `RESEND_API_URL`.
+
+## Amazon SES
+
+Give the AWS SDK an endpoint and any credentials:
+
+```js
+import { SESv2Client } from "@aws-sdk/client-sesv2";
+
+const ses = new SESv2Client({
+  region: "eu-central-1",
+  endpoint: "http://127.0.0.1:8025/ses",
+  credentials: { accessKeyId: "dev", secretAccessKey: "dev" },
+});
+```
+
+SDKs that read the standard AWS variables need no code change: `AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:8025` works because the SES v2 path is also served at the root.
+
+## Send API
+
+`POST /api/v1/send` stores a message built from JSON and returns `{"ID": "..."}`. It is handy for scripts and for apps whose development transport is an HTTP call.
+
+```json
+{
+  "From": { "Email": "app@example.com", "Name": "Example App" },
+  "To": [{ "Email": "ana@example.com", "Name": "Ana" }],
+  "Cc": [],
+  "Bcc": ["audit@example.com"],
+  "ReplyTo": [{ "Email": "support@example.com" }],
+  "Subject": "Your sign-in code",
+  "Text": "Your code is 482913.",
+  "HTML": "<p>Your code is <b>482913</b>.</p>",
+  "Attachments": [
+    { "Content": "aGVsbG8=", "Filename": "hello.txt", "ContentType": "text/plain" }
+  ],
+  "Tags": ["auth"],
+  "Headers": { "X-Request-Id": "42" }
+}
+```
+
+`From.Email` is required. `Content` is base64, and a data URL works too. Set `ContentID` on an attachment to reference it inline from the HTML. Headers that the message builds itself (`From`, `To`, `Subject`, `Date` and similar) cannot be overridden through `Headers`. Invalid input gets `400` with `{"Error": "..."}`.
+
+
+<!-- docs/mcp.md -->
+
+# MCP
+
+Every running feathermail serves a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `http://localhost:8025/mcp`. AI coding agents connect to it and test email flows with tools, without the CLI. There is nothing to install besides feathermail itself.
+
+## Connect your agent
+
+Claude Code:
+
+```sh
+claude mcp add --transport http feathermail http://localhost:8025/mcp
+```
+
+Codex:
+
+```sh
+codex mcp add feathermail --url http://localhost:8025/mcp
+```
+
+Cursor (`.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "feathermail": { "url": "http://localhost:8025/mcp" } } }
+```
+
+VS Code (`.vscode/mcp.json`):
+
+```json
+{ "servers": { "feathermail": { "type": "http", "url": "http://localhost:8025/mcp" } } }
+```
+
+Other clients: add a Streamable HTTP server with the URL `http://localhost:8025/mcp`. If feathermail runs on another port or host, change the URL to match.
+
+## Tools
+
+| Tool | Does |
+|---|---|
+| `wait_for_message` | Waits until a matching message exists and returns its summary. Filters: `to`, `from`, `subject`, `contains`, `query`. `timeout_seconds` defaults to 30 (at most 300), and `new` accepts only mail that arrives after the call. |
+| `get_codes` | Verification and one-time codes in a message, best first |
+| `get_links` | Every link in a message |
+| `get_message` | A message with its text body, or `format` `html`, `headers` or `raw` |
+| `list_messages` | Newest messages, optionally filtered with a [search query](cli.md#search-syntax) |
+| `delete_messages` | Deletes the given `ids`, or every message when `ids` is omitted |
+
+Message IDs default to the newest message. Results come as short text and as structured JSON in the same shape as the [API](api.md). A timeout or a missing message is reported as a tool error with a hint, so the agent can retry or check the app.
+
+## A typical run
+
+1. The agent triggers a sign-up in the app with a unique address, such as `ana+1712@example.com`.
+2. `wait_for_message` with `to: "ana+1712@example.com"` returns the message once the app has sent it.
+3. `get_codes` returns the code, and the agent enters it in the app. For a link, `get_links` returns it instead.
+
+The [agent skills](../skills/) describe this loop for agents, so they reach for feathermail without being told.
+
+## Notes
+
+- `wait_for_message` keeps the request open until a message arrives, for up to `timeout_seconds`. Give your client a tool timeout that allows for it.
+- Browsers may only call `/mcp` from feathermail's own loopback origin, which protects against DNS rebinding. Agents and other non-browser clients are not affected.
+- The endpoint supports MCP protocol versions 2026-07-28, 2025-11-25, 2025-06-18 and 2025-03-26. It is stateless, answers with plain JSON, and does not open a server-initiated stream.
+
+
+<!-- docs/recipes.md -->
+
+# Recipes
+
+Point your app's SMTP settings at `127.0.0.1:1025` with no TLS and no credentials. If feathermail runs as a Compose service, use the service name as host.
+
+## Laravel
+
+`.env`:
+
+```ini
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_ENCRYPTION=null
+```
+
+Using the `resend` mailer? Keep it and add `RESEND_BASE_URL=http://127.0.0.1:8025/resend`. For the `ses` or `ses-v2` mailer, give the AWS client an endpoint in `config/services.php` (`'ses' => [..., 'endpoint' => env('SES_ENDPOINT')]`) with `SES_ENDPOINT=http://127.0.0.1:8025/ses`.
+
+A Pest or PHPUnit feature test can wait for the mail over HTTP:
+
+```php
+$mail = Http::timeout(35)->get('http://127.0.0.1:8025/api/v1/wait', [
+    'query' => 'to:ana@example.com subject:verify',
+    'timeout' => 30,
+])->throw()->json();
+
+$code = Http::get("http://127.0.0.1:8025/api/v1/message/{$mail['ID']}/codes")->json('Codes.0');
+```
+
+## Node
+
+```js
+import nodemailer from "nodemailer";
+
+const transport = nodemailer.createTransport({ host: "127.0.0.1", port: 1025 });
+await transport.sendMail({ from: "app@example.com", to: "ana@example.com", subject: "Hi", text: "Hello" });
+```
+
+Apps on Resend or Amazon SES keep their SDK, see [provider mocks](providers.md).
+
+## Next.js and Playwright
+
+Send from a server action or route handler with Nodemailer as above, or keep Resend and set the base URL in `.env.local`:
+
+```ini
+RESEND_API_KEY=re_dev
+RESEND_BASE_URL=http://127.0.0.1:8025/resend
+```
+
+A Playwright test then reads the code the way a user would:
+
+```ts
+import { execFileSync } from "node:child_process";
+
+const email = `ana+${Date.now()}@example.com`;
+await page.getByLabel("Email").fill(email);
+await page.getByRole("button", { name: "Sign up" }).click();
+
+const id = execFileSync("feathermail", ["wait", "--to", email, "--timeout", "30s"]).toString().trim();
+const [code] = execFileSync("feathermail", ["codes", id]).toString().trim().split("\n");
+await page.getByLabel("Code").fill(code);
+```
+
+Without the CLI, the same works over HTTP:
+
+```ts
+const mail = await fetch(`http://127.0.0.1:8025/api/v1/wait?query=to:${email}&timeout=30`).then((r) => r.json());
+const { Codes } = await fetch(`http://127.0.0.1:8025/api/v1/message/${mail.ID}/codes`).then((r) => r.json());
+```
+
+## Django
+
+```python
+EMAIL_HOST = "127.0.0.1"
+EMAIL_PORT = 1025
+```
+
+## Rails
+
+```ruby
+config.action_mailer.delivery_method = :smtp
+config.action_mailer.smtp_settings = { address: "127.0.0.1", port: 1025 }
+```
+
+## Docker Compose
+
+```yaml
+services:
+  app:
+    environment:
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+  mail:
+    image: ghcr.io/cloogmbh/feathermail:0.2
+    ports:
+      - "127.0.0.1:8025:8025"
+```
+
+## GitHub Actions
+
+Run feathermail as a service container next to your end-to-end tests:
+
+```yaml
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      mail:
+        image: ghcr.io/cloogmbh/feathermail:0.2
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -fsSL https://raw.githubusercontent.com/cloogmbh/feathermail/main/install.sh | sh
+      - run: npm test
+```
+
+The install step is only needed when your tests call the `feathermail` CLI. Tests that use the HTTP API talk to `http://127.0.0.1:8025` directly.
+
+## AI coding agents
+
+Agents can use the [MCP server](mcp.md) built into feathermail, the [agent skill](../skills/feathermail/SKILL.md), or the CLI. `feathermail --help-agents` prints a short guide.
+
+
+<!-- AGENTS.md -->
+
+# feathermail for agents
+
+feathermail catches every email your app sends (SMTP on `localhost:1025`, web UI and API on `http://localhost:8025`). Use it to prove that an email went out and to read what is inside it.
+
+## Loop for testing an email flow
+
+1. Check the server: `feathermail status`. Exit code 5 means it is not running; start it in the background with `feathermail serve &`.
+2. Trigger the action in the app (sign up, reset password, invite).
+3. `ID=$(feathermail wait --to user@example.com --subject "verify" --timeout 30s)` blocks until a matching email exists and prints its ID. It also returns emails that arrived before the call, so a fast app never races you. Use a unique recipient per test, or `--new` to accept only emails that arrive after the call.
+4. Read what you need from that ID:
+   - `feathermail codes $ID`: verification and OTP codes, best first. Take the first line.
+   - `feathermail links $ID`: every link, one per line (`| grep verify`).
+   - `feathermail show $ID`: headers and text body. `--html`, `--raw`, `--headers` for the rest.
+5. Clean up when the test isolation needs it: `feathermail clear`, or `feathermail delete $ID`.
+
+## Output and exit codes
+
+Every command takes `--json` for stable, PascalCase output shaped like the HTTP API. Plain output is short and line based, so it pipes well.
+
+| Exit | Meaning |
+|------|---------|
+| 0 | ok |
+| 1 | error |
+| 2 | usage |
+| 3 | not found (no such message, no codes, no links) |
+| 4 | `wait` timed out |
+| 5 | server unreachable |
+
+## Searching
+
+`feathermail search` and the positional terms of `wait` share one syntax: `from:`, `to:`, `subject:`, `body:`, `tag:`, `is:unread`, `has:attachment`, `"exact phrase"`, and `!term` to negate. Quote the whole query when a term starts with a dash: `feathermail search "to:ana -subject:invoice"`. IDs accept `latest` (the default for `show`, `codes`, `links`).
+
+## Apps that send through an email API
+
+The app keeps its provider SDK and points the base URL at feathermail; every API call becomes a caught email tagged with the provider:
+
+- Resend: `RESEND_BASE_URL=http://localhost:8025/resend` (Node, PHP), `RESEND_API_URL` (Python). Any API key works.
+- Amazon SES v1 and v2: set the SDK endpoint to `http://localhost:8025/ses` with any credentials.
+
+## MCP
+
+The same loop works through MCP tools when your client is connected to `http://localhost:8025/mcp` (`claude mcp add --transport http feathermail http://localhost:8025/mcp`): `wait_for_message`, `get_codes`, `get_links`, `get_message`, `list_messages`, `delete_messages`.
+
+## Other servers
+
+Point the CLI elsewhere with `--url http://host:port` or `FEATHERMAIL_URL`. Raw HTTP works too: `GET /api/v1/wait?query=to:ana&timeout=30` is the same long poll as `feathermail wait`.
+
+
+<!-- skills/feathermail/SKILL.md -->
+
+# Testing email flows with feathermail
+
+feathermail catches every email the app sends in development: SMTP on `localhost:1025`, web UI, API and MCP on `http://localhost:8025`. Nothing reaches a real inbox, so every email flow can be tested end to end.
+
+## Loop
+
+1. **Check the server.** `feathermail status` (exit code 5: not running). Start it in the background with `feathermail serve`, or `docker run -d -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail`. If the app does not send to it yet, use the `feathermail-setup` skill first.
+2. **Pick a unique recipient** for this run, such as `ana+<timestamp>@example.com`, so earlier mail never matches.
+3. **Trigger the action** in the app: submit the form, call the endpoint, run the job.
+4. **Wait for the mail.** It is proof the email went out:
+   ```sh
+   ID=$(feathermail wait --to ana+1712@example.com --subject verify --timeout 30s)
+   ```
+   Exit code 4 means nothing matched in time: the app did not send, sent to another address, or its queue worker is not running. Check the app's logs and queue before retrying.
+5. **Read what the flow needs** from that ID:
+   - `feathermail codes $ID`: verification and one-time codes, best first. Use the first line.
+   - `feathermail links $ID | grep reset`: the action link. Open it in the browser or request it to continue the flow.
+   - `feathermail show $ID`: headers and text body, to check recipient, subject, language and content. `--html` for the HTML body.
+6. **Continue the flow** with the code or link, and verify the outcome the user would see (verified account, new password works, invitation accepted).
+
+## Tools
+
+- **MCP**: when feathermail's MCP tools are connected (`wait_for_message`, `get_codes`, `get_links`, `get_message`, `list_messages`, `delete_messages`), use them in the same loop instead of the CLI.
+- **CLI**: every command takes `--json`. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 wait timed out, 5 server unreachable. `feathermail --help-agents` prints the full guide.
+- **HTTP**: `GET http://localhost:8025/api/v1/wait?query=to:ana@example.com&timeout=30` is the same long poll, for test code without the CLI.
+
+## Search syntax
+
+`wait` and `search` take `from:`, `to:`, `subject:`, `body:`, `tag:`, `is:unread`, `has:attachment`, `"exact phrase"` and `!term`. Quote the whole query when it contains spaces.
+
+## Notes
+
+- `wait` also returns mail that arrived before the call, so a fast app never races the test. Pass `--new` to accept only later mail.
+- Apps on Resend or Amazon SES show up tagged `resend` or `ses` when their SDK points at feathermail.
+- `feathermail clear` empties the inbox. Use it only when the test needs a clean slate, since other work may rely on caught mail.
+
+
+<!-- skills/feathermail-setup/SKILL.md -->
+
+# Setting up feathermail in a project
+
+Goal: in development and tests, every email the app sends lands in feathermail and never in a real inbox. Production mail settings stay untouched.
+
+## Steps
+
+1. **Find how the app sends mail.** Search the code and env files for the mailer: SMTP settings (`MAIL_HOST`, `SMTP_URL`, `EMAIL_HOST`, nodemailer `createTransport`), a provider SDK (Resend, Amazon SES), or the framework's mail config. Note every path: auth mails and notification mails sometimes use different transports. Done when each mail-sending path has its transport named.
+2. **Run feathermail** the way the project runs its other local services:
+   - Docker Compose project: add a service.
+     ```yaml
+     feathermail:
+       image: ghcr.io/cloogmbh/feathermail:0.2
+       ports:
+         - "127.0.0.1:1025:1025"
+         - "127.0.0.1:8025:8025"
+     ```
+     Pick other host ports if 1025 or 8025 are taken, and keep the container ports.
+   - Otherwise: install the binary (`brew install cloogmbh/tap/feathermail`, or `curl -fsSL https://raw.githubusercontent.com/cloogmbh/feathermail/main/install.sh | sh`) and document `feathermail serve`.
+3. **Point every transport at it** in the development config (`.env.example`, `.env.development`, `docker-compose.yml`, framework dev settings):
+   - SMTP: host `127.0.0.1` (or the Compose service name from other containers), port `1025`, no TLS, no credentials.
+   - Resend: `RESEND_BASE_URL=http://127.0.0.1:8025/resend` (Node, PHP) or `RESEND_API_URL` (Python), any API key.
+   - Amazon SES: SDK endpoint `http://127.0.0.1:8025/ses`, or `AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:8025`, any credentials.
+   - Anything that defaults to logging mail in development: switch it to one of the transports above so the mail becomes testable.
+4. **CI**: run feathermail as a service container in the jobs that run end-to-end tests (same image, ports `1025` and `8025`), with the same environment as development.
+5. **Verify** by triggering one real mail from each path found in step 1 and catching it: `feathermail wait --to <recipient> --timeout 30s`. Done when every path delivered a mail into feathermail. The `feathermail` skill covers testing the flows from here.
+6. **Document** the inbox URL (`http://localhost:8025`) where the project lists its local services.
+
+Full reference: https://feathermail.cloo-gmbh.de/docs/

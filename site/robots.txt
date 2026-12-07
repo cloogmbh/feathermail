@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://feathermail.cloo-gmbh.de/sitemap.xml

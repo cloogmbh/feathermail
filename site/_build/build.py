@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 SITE = HERE.parent
 ROOT = SITE.parent
 REPO = "https://github.com/cloogmbh/feathermail/"
+BASE = "https://feathermail.cloo-gmbh.de"
 
 # id, nav title, source, heading shift (H2 in the source becomes h3 on the page by default)
 SECTIONS = [
@@ -354,15 +355,66 @@ def build_docs():
     return missing
 
 
+def version():
+    return re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M).group(1)
+
+
 def build_index():
     page = (HERE / "index.html").read_text()
     page = page.replace("{{install:hero}}", install("hi")).replace("{{install:start}}", install("si"))
+    page = page.replace("{{version}}", version())
     (SITE / "index.html").write_text(highlight_html(page))
+
+
+# ---------------------------------------------------------------- crawlers
+
+LLMS_NOTES = {
+    "README.md": "What feathermail is, how to install it, quickstart and use in tests",
+    "docs/cli.md": "Every command and flag, waiting for mail, search syntax, --json output and exit codes",
+    "docs/configuration.md": "Flags and environment variables, listening addresses, storage, SMTP, TLS, relay and Docker",
+    "docs/api.md": "HTTP API under /api/v1: messages, waiting, live events, status and browser requests",
+    "docs/providers.md": "Resend and Amazon SES mocks and the send API, so apps can keep their provider SDK",
+    "docs/mcp.md": "Connecting Claude Code, Codex, Cursor and VS Code over MCP, and the tools it offers",
+    "docs/recipes.md": "Laravel, Node, Next.js with Playwright, Django, Rails, Docker Compose, GitHub Actions and AI agents",
+    "AGENTS.md": "Short reference for coding agents, also printed by feathermail --help-agents",
+    "skills/feathermail/SKILL.md": "Agent skill for testing email flows",
+    "skills/feathermail-setup/SKILL.md": "Agent skill for setting up feathermail in a project",
+}
+
+
+def build_crawler_files():
+    present = [s for s in SECTIONS if (ROOT / s[2]).exists()]
+    raw = "https://raw.githubusercontent.com/cloogmbh/feathermail/main/"
+    (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {BASE}/sitemap.xml\n")
+    urls = "".join(f"  <url><loc>{BASE}{p}</loc></url>\n" for p in ("/", "/docs/"))
+    (SITE / "sitemap.xml").write_text(
+        f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
+    )
+    links = "\n".join(f"- [{title}]({raw}{path}): {LLMS_NOTES[path]}" for _, title, path in present)
+    (SITE / "llms.txt").write_text(
+        "# feathermail\n\n"
+        "> A local SMTP server and inbox for development and tests. Apps send mail to localhost:1025; "
+        "people read it in the web UI at localhost:8025, tests wait for it with the CLI or the HTTP API, "
+        "and coding agents check it over MCP. One static Rust binary, MIT licensed.\n\n"
+        f"Version {version()}. Install with `brew install cloogmbh/tap/feathermail`, "
+        "`docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail` or the binaries on GitHub Releases.\n\n"
+        f"## Docs\n\n{links}\n\n"
+        f"## Optional\n\n- [All docs in one file]({BASE}/llms-full.txt)\n"
+        f"- [Source code]({REPO})\n- [Changelog]({raw}CHANGELOG.md)\n"
+    )
+    full = [f"# feathermail\n\nSource: {REPO}\nWebsite: {BASE}/\n"]
+    for _, title, path in present:
+        md = prepare(path, (ROOT / path).read_text()).strip()
+        if path == "README.md":
+            md = re.sub(r"<[^>]+>", "", md).strip()
+        full.append(f"<!-- {path} -->\n\n{md}\n")
+    (SITE / "llms-full.txt").write_text("\n\n".join(full))
 
 
 if __name__ == "__main__":
     build_index()
     missing = build_docs()
     (SITE / "404.html").write_text((HERE / "404.html").read_text())
-    print("built index.html, docs/index.html, 404.html")
+    build_crawler_files()
+    print("built index.html, docs/index.html, 404.html, robots.txt, sitemap.xml, llms.txt, llms-full.txt")
     print("missing docs:", ", ".join(missing) or "none")

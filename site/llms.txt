@@ -1,0 +1,24 @@
+# feathermail
+
+> A local SMTP server and inbox for development and tests. Apps send mail to localhost:1025; people read it in the web UI at localhost:8025, tests wait for it with the CLI or the HTTP API, and coding agents check it over MCP. One static Rust binary, MIT licensed.
+
+Version 0.2.0. Install with `brew install cloogmbh/tap/feathermail`, `docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail` or the binaries on GitHub Releases.
+
+## Docs
+
+- [Overview](https://raw.githubusercontent.com/cloogmbh/feathermail/main/README.md): What feathermail is, how to install it, quickstart and use in tests
+- [CLI](https://raw.githubusercontent.com/cloogmbh/feathermail/main/docs/cli.md): Every command and flag, waiting for mail, search syntax, --json output and exit codes
+- [Configuration](https://raw.githubusercontent.com/cloogmbh/feathermail/main/docs/configuration.md): Flags and environment variables, listening addresses, storage, SMTP, TLS, relay and Docker
+- [API](https://raw.githubusercontent.com/cloogmbh/feathermail/main/docs/api.md): HTTP API under /api/v1: messages, waiting, live events, status and browser requests
+- [Provider mocks](https://raw.githubusercontent.com/cloogmbh/feathermail/main/docs/providers.md): Resend and Amazon SES mocks and the send API, so apps can keep their provider SDK
+- [MCP](https://raw.githubusercontent.com/cloogmbh/feathermail/main/docs/mcp.md): Connecting Claude Code, Codex, Cursor and VS Code over MCP, and the tools it offers
+- [Recipes](https://raw.githubusercontent.com/cloogmbh/feathermail/main/docs/recipes.md): Laravel, Node, Next.js with Playwright, Django, Rails, Docker Compose, GitHub Actions and AI agents
+- [Agents](https://raw.githubusercontent.com/cloogmbh/feathermail/main/AGENTS.md): Short reference for coding agents, also printed by feathermail --help-agents
+- [Skill: feathermail](https://raw.githubusercontent.com/cloogmbh/feathermail/main/skills/feathermail/SKILL.md): Agent skill for testing email flows
+- [Skill: feathermail-setup](https://raw.githubusercontent.com/cloogmbh/feathermail/main/skills/feathermail-setup/SKILL.md): Agent skill for setting up feathermail in a project
+
+## Optional
+
+- [All docs in one file](https://feathermail.cloo-gmbh.de/llms-full.txt)
+- [Source code](https://github.com/cloogmbh/feathermail/)
+- [Changelog](https://raw.githubusercontent.com/cloogmbh/feathermail/main/CHANGELOG.md)

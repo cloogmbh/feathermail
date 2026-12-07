@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docs · feathermail</title>
+<title>feathermail docs: CLI, HTTP API, MCP and configuration</title>
 <meta name="description" content="Install and run feathermail, use its CLI in tests, configure storage, TLS and relay, call the HTTP API, mock Resend and Amazon SES, and connect AI coding agents over MCP.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -70,7 +70,7 @@
 <section id="overview" aria-labelledby="overview-title">
 <h2 id="overview-title" class="sr"><a class="anchor" href="#overview">Overview</a></h2>
 <p>Your app sends mail over SMTP, or through the Resend or Amazon SES SDK. feathermail catches it instead of delivering it, and you read it in the browser, through a JSON API, with a CLI made for test scripts, or through the built-in MCP server for AI coding agents.</p>
-<ul><li><strong>Nothing to set up.</strong> Start it, point your app at <code class="nw">localhost:1025</code>, open <code class="nw">localhost:8025</code>.</li><li><strong>Built for tests.</strong> <code class="nw">feathermail wait</code> blocks until the mail arrives, <code class="nw">codes</code> pulls out the verification code, <code class="nw">links</code> lists every link.</li><li><strong>Ready for agents.</strong> A built-in MCP server and agent skills let coding agents test sign-up and reset flows on their own.</li><li><strong>Works with provider SDKs.</strong> Keep Resend or Amazon SES in your code and change only the base URL.</li><li><strong>Light.</strong> One thread, a 3.3 MB binary, a 3.3 MB Docker image built <code class="nw">FROM scratch</code>.</li></ul>
+<ul><li><strong>Nothing to set up.</strong> Start it, point your app at <code class="nw">localhost:1025</code>, open <code class="nw">localhost:8025</code>.</li><li><strong>Built for tests.</strong> <code class="nw">feathermail wait</code> blocks until the mail arrives, <code class="nw">codes</code> pulls out the verification code, <code class="nw">links</code> lists every link.</li><li><strong>Ready for agents.</strong> A built-in MCP server and agent skills let coding agents test sign-up and reset flows on their own.</li><li><strong>Works with provider SDKs.</strong> Keep Resend or Amazon SES in your code and change only the base URL.</li><li><strong>Light.</strong> One thread, a 4 MB binary, a 4 MB Docker image built <code class="nw">FROM scratch</code>.</li></ul>
 <h3 id="overview-install"><a class="anchor" href="#overview-install">Install</a></h3>
 <p>Homebrew:</p>
 <pre><code class="language-sh">brew install cloogmbh/tap/feathermail</code></pre>
