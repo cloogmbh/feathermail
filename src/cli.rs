@@ -21,7 +21,7 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 #[command(
     name = "feathermail",
     version,
-    about = "A featherweight mail catcher for development and tests",
+    about = "A local email server and inbox for development and end-to-end tests",
     after_help = "Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 timeout, 5 server unreachable.\nAI agents: run `feathermail --help-agents` for a short usage guide."
 )]
 pub struct Cli {

@@ -5,8 +5,8 @@
 <h1 align="center">feathermail</h1>
 
 <p align="center">
-  Catch every email your app sends while you develop and test.<br>
-  One static binary of about 4 MB, using about 4 MB of RAM.
+  The local email inbox for development and end-to-end tests.<br>
+  Your app sends to <code>localhost:1025</code>. You read the mail in your browser, and your tests wait for it and pull out the code or link.
 </p>
 
 <p align="center">
@@ -20,10 +20,10 @@
   <img src="docs/assets/inbox-light.png" alt="The feathermail inbox showing a sign-in mail with its detected code and a copy button">
 </picture>
 
-Your app sends mail over SMTP, or through the Resend or Amazon SES SDK. feathermail catches it instead of delivering it, and you read it in the browser, through a JSON API, with a CLI made for test scripts, or through the built-in MCP server for AI coding agents.
+Point your app's SMTP settings, or its Resend or Amazon SES SDK, at feathermail. Sign-up codes, password resets and invites land in a local inbox instead of a real one, so you can click through a flow while you build it and assert on it in your end-to-end tests. Read the mail in the browser, through a JSON API, with a CLI made for test scripts, or through the built-in MCP server for AI coding agents.
 
 - **Nothing to set up.** Start it, point your app at `localhost:1025`, open `localhost:8025`.
-- **Built for tests.** `feathermail wait` blocks until the mail arrives, `codes` pulls out the verification code, `links` lists every link.
+- **Built for end-to-end tests.** `feathermail wait` blocks until the mail arrives, `codes` pulls out the verification code, `links` lists every link.
 - **Ready for agents.** A built-in MCP server and agent skills let coding agents test sign-up and reset flows on their own.
 - **Works with provider SDKs.** Keep Resend or Amazon SES in your code and change only the base URL.
 - **Light.** One thread, a 4 MB binary, a 4 MB Docker image built `FROM scratch`.
@@ -107,7 +107,7 @@ npx skills add cloogmbh/feathermail
 - **Storage** in memory with a limit, or as plain `.eml` files you can grep or open in any mail client.
 - **JSON API** with long polling and Server-Sent Events for live updates.
 - **Provider mocks** for Resend and Amazon SES (v1 and v2), plus a JSON send endpoint.
-- **Release** a caught mail to a real SMTP server when you want to see it in a real inbox.
+- **Release** a mail to a real SMTP server when you want to see it in a real inbox.
 
 ## Documentation
 
