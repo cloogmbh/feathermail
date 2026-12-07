@@ -440,3 +440,226 @@ fn release_relays_over_starttls_and_checks_certificates() {
     assert_eq!(caught["Bcc"][0]["Address"], "qa@example.com");
     assert_eq!(json_of(&cli(&upstream, &["--json", "list"]))["total"], 1);
 }
+
+/// Raw HTTP so tests can set the headers browsers and MCP clients send.
+fn http(server: &Server, method: &str, headers: &[(&str, &str)], body: &str) -> (u16, String) {
+    let host = server.url.trim_start_matches("http://");
+    let mut stream = TcpStream::connect(host).unwrap();
+    let mut head = format!(
+        "{method} /mcp HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    for (name, value) in headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    stream
+        .write_all(format!("{head}\r\n{body}").as_bytes())
+        .unwrap();
+    let mut raw = String::new();
+    std::io::Read::read_to_string(&mut stream, &mut raw).unwrap();
+    let (head, body) = raw.split_once("\r\n\r\n").unwrap();
+    let status = head.split_whitespace().nth(1).unwrap().parse().unwrap();
+    (status, body.to_owned())
+}
+
+fn rpc(server: &Server, method: &str, params: Value) -> Value {
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+    let (status, body) = http(server, "POST", &[], &body.to_string());
+    assert_eq!(status, 200, "{body}");
+    let response: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(response["id"], 1);
+    response["result"].clone()
+}
+
+fn tool(server: &Server, name: &str, arguments: Value) -> Value {
+    rpc(
+        server,
+        "tools/call",
+        json!({ "name": name, "arguments": arguments }),
+    )
+}
+
+#[test]
+fn mcp_tools_drive_an_email_flow() {
+    let server = start(&[]);
+    let init = rpc(
+        &server,
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } }),
+    );
+    assert_eq!(init["protocolVersion"], "2025-06-18");
+    assert_eq!(init["serverInfo"]["name"], "feathermail");
+    assert!(init["capabilities"]["tools"].is_object());
+    let fallback = rpc(
+        &server,
+        "initialize",
+        json!({ "protocolVersion": "1999-01-01" }),
+    );
+    assert_eq!(fallback["protocolVersion"], "2025-11-25");
+    let names: Vec<Value> = rpc(&server, "tools/list", json!({}))["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].clone())
+        .collect();
+    assert_eq!(
+        names,
+        json!([
+            "list_messages",
+            "get_message",
+            "wait_for_message",
+            "get_codes",
+            "get_links",
+            "delete_messages"
+        ])
+        .as_array()
+        .unwrap()
+        .clone()
+    );
+
+    let mut smtp = Smtp::connect(&server.smtp);
+    smtp.send("HELO test", 250);
+    let id = smtp.mail(
+        "app@example.com",
+        &["alice@example.com"],
+        &simple(
+            "Verify your email",
+            "alice@example.com",
+            "Your code is 482913.\r\nhttps://app.test/verify?t=1",
+        ),
+    );
+
+    let waited = tool(
+        &server,
+        "wait_for_message",
+        json!({ "to": "alice@example.com", "subject": "verify your", "timeout_seconds": 5 }),
+    );
+    assert_eq!(waited["structuredContent"]["ID"], id.as_str());
+    assert!(waited["isError"].is_null());
+    let codes = tool(&server, "get_codes", json!({ "id": id }));
+    assert_eq!(codes["structuredContent"]["Codes"], json!(["482913"]));
+    assert_eq!(codes["content"][0]["text"], "482913");
+    let links = tool(&server, "get_links", json!({}));
+    assert_eq!(
+        links["structuredContent"]["Links"],
+        json!(["https://app.test/verify?t=1"])
+    );
+    let message = tool(&server, "get_message", json!({}));
+    assert_eq!(message["structuredContent"]["Subject"], "Verify your email");
+    assert_eq!(message["structuredContent"]["Read"], true);
+    assert!(
+        message["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Your code is 482913.")
+    );
+    let listed = tool(&server, "list_messages", json!({ "query": "to:alice" }));
+    assert_eq!(
+        listed["structuredContent"]["messages"][0]["ID"],
+        id.as_str()
+    );
+
+    let timeout = tool(
+        &server,
+        "wait_for_message",
+        json!({ "to": "nobody@example.com", "timeout_seconds": 0 }),
+    );
+    assert_eq!(timeout["isError"], true);
+    let missing = tool(&server, "get_codes", json!({ "id": "zzzzzzzzzz" }));
+    assert_eq!(missing["isError"], true);
+
+    let deleted = tool(&server, "delete_messages", json!({}));
+    assert_eq!(deleted["structuredContent"]["Deleted"], 1);
+    let empty = tool(&server, "list_messages", json!({}));
+    assert_eq!(empty["structuredContent"]["total"], 0);
+}
+
+#[test]
+fn mcp_transport_follows_the_spec() {
+    let server = start(&[]);
+    let notification = r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#;
+    assert_eq!(
+        http(&server, "POST", &[], notification),
+        (202, String::new())
+    );
+    assert_eq!(http(&server, "GET", &[], "").0, 405);
+    assert_eq!(http(&server, "DELETE", &[], "").0, 405);
+
+    let ping = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+    let host = server.url.trim_start_matches("http://").to_owned();
+    let same = format!("http://{host}");
+    assert_eq!(http(&server, "POST", &[("Origin", &same)], ping).0, 200);
+    assert_eq!(
+        http(&server, "POST", &[("Origin", "https://evil.test")], ping).0,
+        403
+    );
+    assert_eq!(
+        http(&server, "POST", &[("Sec-Fetch-Site", "cross-site")], ping).0,
+        403
+    );
+
+    let modern = |method: &str| {
+        json!({ "jsonrpc": "2.0", "id": 2, "method": method,
+                "params": { "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } } })
+        .to_string()
+    };
+    let headers = |method| {
+        [
+            ("MCP-Protocol-Version", "2026-07-28"),
+            ("Mcp-Method", method),
+        ]
+    };
+    let (status, body) = http(
+        &server,
+        "POST",
+        &headers("server/discover"),
+        &modern("server/discover"),
+    );
+    assert_eq!(status, 200, "{body}");
+    let discover: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(discover["result"]["supportedVersions"][0], "2026-07-28");
+    assert_eq!(discover["result"]["resultType"], "complete");
+    let (status, body) = http(&server, "POST", &headers("ping"), &modern("tools/list"));
+    assert_eq!(status, 400);
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap()["error"]["code"],
+        -32020
+    );
+    let (status, body) = http(
+        &server,
+        "POST",
+        &headers("resources/list"),
+        &modern("resources/list"),
+    );
+    assert_eq!(status, 404);
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap()["error"]["code"],
+        -32601
+    );
+    let (status, _) = http(
+        &server,
+        "POST",
+        &[],
+        r#"[{"jsonrpc":"2.0","id":1,"method":"ping"}]"#,
+    );
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn foreign_host_names_are_refused_on_loopback() {
+    let server = start(&[]);
+    let addr = server.url.trim_start_matches("http://").to_owned();
+    let port = addr.rsplit_once(':').unwrap().1.to_owned();
+    let status = |host: &str| {
+        let mut stream = TcpStream::connect(&addr).unwrap();
+        let request =
+            format!("GET /api/v1/messages HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+        stream.write_all(request.as_bytes()).unwrap();
+        let mut raw = String::new();
+        std::io::Read::read_to_string(&mut stream, &mut raw).unwrap();
+        raw.split_whitespace().nth(1).unwrap().to_owned()
+    };
+    assert_eq!(status(&format!("evil.test:{port}")), "403");
+    assert_eq!(status(&format!("localhost:{port}")), "200");
+    assert_eq!(status(&addr), "200");
+}

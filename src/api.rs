@@ -29,11 +29,13 @@ pub struct AppState {
     pub smtp_port: u16,
     /// Largest accepted message in bytes, also the cap for JSON send requests.
     pub max_size: usize,
+    /// Bound to a loopback address: only loopback Host names are served.
+    pub loopback_only: bool,
 }
 
 pub type Shared = State<Arc<AppState>>;
 
-pub struct ApiError(StatusCode, String);
+pub struct ApiError(pub StatusCode, pub String);
 
 impl ApiError {
     pub fn bad_request(msg: impl Into<String>) -> Self {
@@ -102,16 +104,52 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/tags", get(tags).put(set_tags))
         .route("/api/events", get(events))
         .route("/view/{file}", get(view))
+        .route(
+            "/mcp",
+            post(crate::mcp::handle).get(no_stream).delete(no_stream),
+        )
         .merge(crate::providers::router())
         .layer(axum::extract::DefaultBodyLimit::max(body_limit))
-        .layer(axum::middleware::from_fn(guard))
+        .layer(axum::middleware::from_fn_with_state(state.clone(), guard))
         .with_state(state)
+}
+
+/// `localhost`, `*.localhost`, `127.x.x.x` or `[::1]`, with or without a port.
+pub fn is_loopback_host(host: &str) -> bool {
+    let name = match host.rsplit_once(':') {
+        Some((name, port)) if port.bytes().all(|b| b.is_ascii_digit()) => name,
+        _ => host,
+    };
+    let name = name.to_ascii_lowercase();
+    name == "localhost"
+        || name.ends_with(".localhost")
+        || name == "[::1]"
+        || name
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
 /// Blocks cross-site browser requests that change state (CSRF from any page the
 /// developer visits) and stops browsers from sniffing message content as HTML.
-async fn guard(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+/// On a loopback bind it also refuses foreign Host names, which is what a DNS
+/// rebinding page sends after pointing its own domain at 127.0.0.1.
+async fn guard(
+    State(state): Shared,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
     let headers = request.headers();
+    let foreign_host = state.loopback_only
+        && headers
+            .get(header::HOST)
+            .is_some_and(|h| !h.to_str().is_ok_and(is_loopback_host));
+    if foreign_host {
+        return (
+            StatusCode::FORBIDDEN,
+            "feathermail only answers to localhost; bind --http to another address to serve other host names",
+        )
+            .into_response();
+    }
     let writes = !matches!(
         *request.method(),
         axum::http::Method::GET | axum::http::Method::HEAD
@@ -140,6 +178,11 @@ async fn guard(request: axum::extract::Request, next: axum::middleware::Next) ->
         HeaderValue::from_static("nosniff"),
     );
     response
+}
+
+/// No server initiated stream and no sessions to end, so only POST is served.
+async fn no_stream() -> StatusCode {
+    StatusCode::METHOD_NOT_ALLOWED
 }
 
 async fn asset(content_type: &'static str, body: &'static str) -> Response {
@@ -214,26 +257,26 @@ pub struct ListResponse {
 }
 
 async fn list(State(state): Shared, Query(p): Query<ListParams>) -> Json<ListResponse> {
-    let query = search::Query::parse(&p.query);
+    Json(list_page(&state, &p.query, p.start, p.limit.unwrap_or(50)))
+}
+
+pub fn list_page(state: &AppState, query: &str, start: usize, limit: usize) -> ListResponse {
+    let query = search::Query::parse(query);
     let all = state.store.search(&query, None);
     let stats = state.store.stats();
     let messages_unread = all.iter().filter(|s| !s.read).count();
     let messages_count = all.len();
-    let messages: Vec<Summary> = all
-        .into_iter()
-        .skip(p.start)
-        .take(p.limit.unwrap_or(50))
-        .collect();
-    Json(ListResponse {
+    let messages: Vec<Summary> = all.into_iter().skip(start).take(limit).collect();
+    ListResponse {
         total: stats.total,
         unread: stats.unread,
         count: messages.len(),
         messages_count,
         messages_unread,
-        start: p.start,
+        start,
         tags: stats.tags.into_keys().collect(),
         messages,
-    })
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -289,12 +332,17 @@ async fn delete_search(
     Ok("ok")
 }
 
-async fn load(state: &AppState, id: &str) -> ApiResult<crate::store::Message> {
+pub async fn load(state: &AppState, id: &str) -> ApiResult<crate::store::Message> {
     state.store.message(id).await.ok_or_else(not_found)
 }
 
 async fn message(State(state): Shared, Path(id): Path<String>) -> ApiResult<Json<mail::Detail>> {
-    let msg = load(&state, &id).await?;
+    read_detail(&state, &id).await.map(Json)
+}
+
+/// The full message; opening it marks it read, like a mail client would.
+pub async fn read_detail(state: &AppState, id: &str) -> ApiResult<mail::Detail> {
+    let msg = load(state, id).await?;
     let mut detail = mail::detail(&msg.summary, &msg.envelope, &msg.raw);
     if !msg.summary.read {
         state
@@ -303,7 +351,7 @@ async fn message(State(state): Shared, Path(id): Path<String>) -> ApiResult<Json
             .await;
         detail.read = true;
     }
-    Ok(Json(detail))
+    Ok(detail)
 }
 
 async fn headers(State(state): Shared, Path(id): Path<String>) -> ApiResult<Response> {
@@ -377,12 +425,16 @@ pub struct LinksResponse {
 }
 
 async fn links(State(state): Shared, Path(id): Path<String>) -> ApiResult<Json<LinksResponse>> {
-    let msg = load(&state, &id).await?;
+    links_of(&state, &id).await.map(Json)
+}
+
+pub async fn links_of(state: &AppState, id: &str) -> ApiResult<LinksResponse> {
+    let msg = load(state, id).await?;
     let detail = mail::detail(&msg.summary, &msg.envelope, &msg.raw);
-    Ok(Json(LinksResponse {
+    Ok(LinksResponse {
         id: msg.summary.id,
         links: extract::links(&detail.text, &detail.html),
-    }))
+    })
 }
 
 #[derive(Serialize, Deserialize)]
@@ -394,12 +446,16 @@ pub struct CodesResponse {
 }
 
 async fn codes(State(state): Shared, Path(id): Path<String>) -> ApiResult<Json<CodesResponse>> {
-    let msg = load(&state, &id).await?;
+    codes_of(&state, &id).await.map(Json)
+}
+
+pub async fn codes_of(state: &AppState, id: &str) -> ApiResult<CodesResponse> {
+    let msg = load(state, id).await?;
     let detail = mail::detail(&msg.summary, &msg.envelope, &msg.raw);
-    Ok(Json(CodesResponse {
+    Ok(CodesResponse {
         id: msg.summary.id,
         codes: extract::codes(&detail.subject, &detail.text),
-    }))
+    })
 }
 
 #[derive(Deserialize, Default)]
@@ -469,21 +525,30 @@ struct WaitParams {
     new: bool,
 }
 
-/// Long poll: returns the newest message matching `query`, waiting for one to arrive.
 async fn wait(State(state): Shared, Query(p): Query<WaitParams>) -> ApiResult<Json<Summary>> {
-    let query = search::Query::parse(&p.query);
     let timeout = Duration::from_secs_f64(p.timeout.unwrap_or(30.0).clamp(0.0, 3600.0));
+    wait_for(&state, &p.query, timeout, p.since, p.new)
+        .await
+        .map(Json)
+}
+
+/// Long poll: returns the newest message matching `query`, waiting for one to arrive.
+pub async fn wait_for(
+    state: &AppState,
+    query: &str,
+    timeout: Duration,
+    since: Option<f64>,
+    new: bool,
+) -> ApiResult<Summary> {
+    let query = search::Query::parse(query);
     let mut rx = state.store.subscribe();
-    let after = if p.new {
+    let after = if new {
         Some(now_ms())
     } else {
-        p.since
-            .map(|s| now_ms().saturating_sub((s.max(0.0) * 1000.0) as u64))
+        since.map(|s| now_ms().saturating_sub((s.max(0.0) * 1000.0) as u64))
     };
-    if !p.new
-        && let Some(found) = state.store.search(&query, after).into_iter().next()
-    {
-        return Ok(Json(found));
+    if !new && let Some(found) = state.store.search(&query, after).into_iter().next() {
+        return Ok(found);
     }
     let deadline = tokio::time::sleep(timeout);
     tokio::pin!(deadline);
@@ -491,10 +556,10 @@ async fn wait(State(state): Shared, Query(p): Query<WaitParams>) -> ApiResult<Js
         tokio::select! {
             _ = &mut deadline => return Err(ApiError(StatusCode::REQUEST_TIMEOUT, "no matching message arrived in time".into())),
             event = rx.recv() => match event {
-                Ok(Event::New(summary)) if state.store.matches(&summary.id, &query, after) => return Ok(Json(summary)),
+                Ok(Event::New(summary)) if state.store.matches(&summary.id, &query, after) => return Ok(summary),
                 Err(RecvError::Lagged(_)) => {
                     if let Some(found) = state.store.search(&query, after).into_iter().next() {
-                        return Ok(Json(found));
+                        return Ok(found);
                     }
                 }
                 Err(RecvError::Closed) => return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "shutting down".into())),
@@ -557,5 +622,34 @@ async fn view(State(state): Shared, Path(file): Path<String>) -> ApiResult {
         )
             .into_response()),
         _ => Err(not_found()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_loopback_host;
+
+    #[test]
+    fn loopback_hosts() {
+        for host in [
+            "localhost:8025",
+            "LOCALHOST",
+            "app.localhost:8025",
+            "127.0.0.1:8025",
+            "127.0.0.2",
+            "[::1]:8025",
+            "[::1]",
+        ] {
+            assert!(is_loopback_host(host), "{host}");
+        }
+        for host in [
+            "evil.test:8025",
+            "localhost.evil.test",
+            "10.0.0.1:8025",
+            "",
+            "[::2]:8025",
+        ] {
+            assert!(!is_loopback_host(host), "{host}");
+        }
     }
 }

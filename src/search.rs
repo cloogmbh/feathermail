@@ -110,6 +110,35 @@ fn filter(token: &str) -> Filter {
     }
 }
 
+/// Quotes a value with spaces so it stays one search term.
+pub fn quote(value: &str) -> String {
+    let value = value.replace('"', "");
+    if value.contains(char::is_whitespace) {
+        format!("\"{value}\"")
+    } else {
+        value
+    }
+}
+
+/// Appends the `wait` filters to existing search terms.
+pub fn with_filters(
+    mut terms: Vec<String>,
+    to: Option<&str>,
+    from: Option<&str>,
+    subject: Option<&str>,
+    contains: Option<&str>,
+) -> String {
+    for (field, value) in [("to", to), ("from", from), ("subject", subject)] {
+        if let Some(v) = value {
+            terms.push(format!("{field}:{}", quote(v)));
+        }
+    }
+    if let Some(v) = contains {
+        terms.push(quote(v));
+    }
+    terms.join(" ")
+}
+
 impl Query {
     pub fn parse(input: &str) -> Self {
         let terms = tokenize(&input.to_lowercase())

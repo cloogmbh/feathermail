@@ -61,6 +61,7 @@ pub async fn run(config: ServeConfig) -> Result<(), String> {
         if tls.is_some() { " (STARTTLS)" } else { "" }
     );
     crate::say!("  Web   http://{}", display_host(http_addr));
+    crate::say!("  MCP   http://{}/mcp", display_host(http_addr));
     let storage = match &config.storage {
         Some(dir) => format!("{} (max {})", dir.display(), config.max),
         None => format!("memory (max {})", config.max),
@@ -82,6 +83,7 @@ pub async fn run(config: ServeConfig) -> Result<(), String> {
         quiet: config.quiet,
         smtp_port: smtp_addr.port(),
         max_size: config.max_size,
+        loopback_only: http_addr.ip().is_loopback(),
     });
     let app = api::router(state);
     tokio::select! {

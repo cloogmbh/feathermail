@@ -16,6 +16,7 @@ pub mod compose;
 pub mod extract;
 pub mod id;
 pub mod mail;
+pub mod mcp;
 pub mod providers;
 pub mod relay;
 pub mod search;

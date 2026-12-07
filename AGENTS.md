@@ -37,6 +37,10 @@ The app keeps its provider SDK and points the base URL at feathermail; every API
 - Resend: `RESEND_BASE_URL=http://localhost:8025/resend` (Node, PHP), `RESEND_API_URL` (Python). Any API key works.
 - Amazon SES v1 and v2: set the SDK endpoint to `http://localhost:8025/ses` with any credentials.
 
+## MCP
+
+The same loop works through MCP tools when your client is connected to `http://localhost:8025/mcp` (`claude mcp add --transport http feathermail http://localhost:8025/mcp`): `wait_for_message`, `get_codes`, `get_links`, `get_message`, `list_messages`, `delete_messages`.
+
 ## Other servers
 
 Point the CLI elsewhere with `--url http://host:port` or `FEATHERMAIL_URL`. Raw HTTP works too: `GET /api/v1/wait?query=to:ana&timeout=30` is the same long poll as `feathermail wait`.

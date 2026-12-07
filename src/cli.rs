@@ -11,6 +11,7 @@ use crate::api::{CodesResponse, LinksResponse, ListResponse};
 use crate::client::{self, Client, encode_component};
 use crate::mail::{Detail, Summary};
 use crate::relay::RelayConfig;
+use crate::search;
 use crate::server::{self, ServeConfig};
 
 const AGENT_GUIDE: &str = include_str!("../AGENTS.md");
@@ -621,26 +622,14 @@ fn show(ctx: &Ctx, id: &str, raw: bool, html: bool, headers: bool) -> CliResult 
     Ok(())
 }
 
-fn quote(value: &str) -> String {
-    let value = value.replace('"', "");
-    if value.contains(char::is_whitespace) {
-        format!("\"{value}\"")
-    } else {
-        value
-    }
-}
-
 fn wait(ctx: &Ctx, a: WaitArgs) -> CliResult {
-    let mut terms: Vec<String> = a.query.iter().map(|q| quote(q)).collect();
-    for (field, value) in [("to", &a.to), ("from", &a.from), ("subject", &a.subject)] {
-        if let Some(v) = value {
-            terms.push(format!("{field}:{}", quote(v)));
-        }
-    }
-    if let Some(v) = &a.contains {
-        terms.push(quote(v));
-    }
-    let query = terms.join(" ");
+    let query = search::with_filters(
+        a.query.iter().map(|q| search::quote(q)).collect(),
+        a.to.as_deref(),
+        a.from.as_deref(),
+        a.subject.as_deref(),
+        a.contains.as_deref(),
+    );
     let mut path = format!(
         "/api/v1/wait?query={}&timeout={}",
         encode_component(&query),
