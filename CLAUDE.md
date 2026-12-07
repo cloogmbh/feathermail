@@ -1,6 +1,6 @@
 # feathermail
 
-The product name is always written **feathermail**: lowercase, one word, in code, docs, UI and commits.
+The product name is always written **feathermail**: lowercase, one word, in code, docs, UI and commits. The company is written **Cloo GmbH**.
 
 All copy is English only: web UI, CLI output, docs. MIT licensed.
 
