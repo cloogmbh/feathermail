@@ -372,3 +372,39 @@ fn provider_mocks_store_messages() {
         .unwrap();
     assert_eq!(bad.status, 422);
 }
+
+#[test]
+fn release_relays_over_starttls_and_checks_certificates() {
+    let upstream = start(&["--smtp-tls"]);
+    let relay = format!("smtp://user:secret@{}", upstream.smtp);
+    let strict = start(&["--relay", &relay]);
+    let insecure = start(&["--relay", &relay, "--relay-insecure"]);
+
+    for server in [&strict, &insecure] {
+        let mut smtp = Smtp::connect(&server.smtp);
+        smtp.send("HELO test", 250);
+        smtp.mail(
+            "app@example.com",
+            &["ana@example.com"],
+            &simple("Release me", "ana@example.com", "hello"),
+        );
+    }
+
+    let rejected = cli(&strict, &["release", "latest"]);
+    assert_eq!(rejected.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr).contains("certificate"),
+        "{rejected:?}"
+    );
+
+    let released = cli(
+        &insecure,
+        &["--json", "release", "latest", "--to", "qa@example.com"],
+    );
+    assert!(released.status.success(), "{released:?}");
+    let caught = json_of(&cli(&upstream, &["--json", "show"]));
+    assert_eq!(caught["Subject"], "Release me");
+    assert_eq!(caught["Username"], "user");
+    assert_eq!(caught["Bcc"][0]["Address"], "qa@example.com");
+    assert_eq!(json_of(&cli(&upstream, &["--json", "list"]))["total"], 1);
+}

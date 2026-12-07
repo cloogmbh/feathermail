@@ -141,6 +141,9 @@ struct ServeArgs {
     /// Where `release` sends messages: smtp://user:pass@host:587 or smtps://host:465
     #[arg(long, env = "FEATHERMAIL_RELAY", hide_env_values = true, value_parser = parse_relay)]
     relay: Option<RelayConfig>,
+    /// Skip certificate checks when relaying (self-signed upstreams)
+    #[arg(long, env = "FEATHERMAIL_RELAY_INSECURE", requires = "relay")]
+    relay_insecure: bool,
     /// Hostname in the SMTP greeting
     #[arg(long, env = "FEATHERMAIL_HOSTNAME", default_value = "feathermail")]
     hostname: String,
@@ -419,7 +422,10 @@ fn serve(a: ServeArgs) -> CliResult {
         tls: a.smtp_tls,
         tls_cert: a.smtp_tls_cert,
         tls_key: a.smtp_tls_key,
-        relay: a.relay,
+        relay: a.relay.map(|r| RelayConfig {
+            insecure: a.relay_insecure,
+            ..r
+        }),
         hostname: a.hostname,
         quiet: a.quiet,
     };

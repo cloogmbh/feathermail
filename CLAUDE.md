@@ -2,6 +2,8 @@
 
 The product name is always written **feathermail**: lowercase, one word, in code, docs, UI and commits.
 
+All copy is English only: web UI, CLI output, docs. MIT licensed.
+
 A featherweight mail catcher: one static Rust binary that catches SMTP and provider API mail for development and tests. Lightness is the product, so every dependency and every resident byte needs a reason.
 
 ## Gate
@@ -19,4 +21,5 @@ Zero warnings. The end-to-end tests in `tests/e2e.rs` spawn the real binary on p
 - CLI `--json` output and exit codes (0 ok, 1 error, 2 usage, 3 not found, 4 timeout, 5 unreachable) are a stable contract for agents. `AGENTS.md` is printed by `feathermail --help-agents`; keep it in sync with the CLI.
 - Prefer about 100 lines of own code over a new crate (base64, HTTP client, link and code extraction are hand-written on purpose).
 - The web UI lives in `web/` as plain HTML, CSS and JS, compiled in with `include_str!`; rebuild to see changes.
+- The binary binds `127.0.0.1` by default because there is no login; only the Docker image binds `0.0.0.0` (port mapping decides exposure there). Keep it that way.
 - Mail HTML and parts are untrusted: they are served sandboxed (CSP `sandbox`, `nosniff`), and state-changing requests from foreign origins are rejected.

@@ -20,6 +20,8 @@ pub struct RelayConfig {
     pub implicit_tls: bool,
     pub username: Option<String>,
     pub password: Option<String>,
+    /// Accept any certificate, for upstreams with self-signed ones.
+    pub insecure: bool,
 }
 
 fn percent_decode(s: &str) -> String {
@@ -81,6 +83,7 @@ impl FromStr for RelayConfig {
             implicit_tls,
             username,
             password,
+            insecure: false,
         })
     }
 }
@@ -209,7 +212,7 @@ async fn session<S: AsyncRead + AsyncWrite + Unpin>(
 async fn send_inner(config: &RelayConfig, from: &str, to: &[String], raw: &[u8]) -> io::Result<()> {
     let tcp = TcpStream::connect((config.host.as_str(), config.port)).await?;
     let server_name = ServerName::try_from(config.host.clone()).map_err(|e| err(e.to_string()))?;
-    let connector = TlsConnector::from(crate::tls::client_config());
+    let connector = TlsConnector::from(crate::tls::client_config(config.insecure));
     if config.implicit_tls {
         let mut io = BufReader::new(connector.connect(server_name, tcp).await?);
         let caps = session(&mut io).await?;
@@ -250,9 +253,19 @@ pub async fn send(config: &RelayConfig, from: &str, to: &[String], raw: &[u8]) -
     if to.iter().any(|a| a.is_empty()) {
         return Err(err("empty recipient address"));
     }
-    tokio::time::timeout(TIMEOUT, send_inner(config, from, to, raw))
+    let result = tokio::time::timeout(TIMEOUT, send_inner(config, from, to, raw))
         .await
-        .map_err(|_| err("relay timed out"))?
+        .map_err(|_| err("relay timed out"))?;
+    result.map_err(|e| {
+        let msg = e.to_string();
+        if msg.contains("certificate") && !config.insecure {
+            err(format!(
+                "{msg} (start the server with --relay-insecure to accept a self-signed certificate)"
+            ))
+        } else {
+            e
+        }
+    })
 }
 
 #[cfg(test)]

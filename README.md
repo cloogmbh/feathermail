@@ -28,7 +28,7 @@ feathermail open                                   # web UI in the browser
 - **Storage** in memory with a limit (`--max`, default 500, oldest go first), or as plain files with `--storage DIR`: one `<id>.eml` and a small `<id>.json` per mail. Files were chosen over SQLite because they need no extra dependency, keep the binary static, and stay useful on their own: you can grep them or open them in any mail client. Search runs in memory either way.
 - **JSON API** under `/api/v1` for test helpers and scripts.
 - **Live updates** over Server-Sent Events at `/api/events`.
-- **Release** a caught mail to a real SMTP server (`--relay smtp://user:pass@host:587`).
+- **Release** a caught mail to a real SMTP server (`--relay smtp://user:pass@host:587`). STARTTLS is used whenever the upstream offers it, credentials only travel encrypted, and `--relay-insecure` accepts a self-signed upstream certificate.
 - **Tags** from the `X-Tags` header, the API, or the CLI.
 - **Provider mocks** for Resend and Amazon SES, so apps that send through an email API are caught too.
 
@@ -67,6 +67,7 @@ Exit codes: `0` ok, `1` error, `2` usage, `3` not found, `4` wait timed out, `5`
 | `--smtp-tls` | `FEATHERMAIL_SMTP_TLS` | off |
 | `--smtp-tls-cert`, `--smtp-tls-key` | `FEATHERMAIL_SMTP_TLS_CERT`, `FEATHERMAIL_SMTP_TLS_KEY` | self-signed |
 | `--relay` | `FEATHERMAIL_RELAY` | none |
+| `--relay-insecure` | `FEATHERMAIL_RELAY_INSECURE` | off (verify the upstream certificate) |
 | `--hostname` | `FEATHERMAIL_HOSTNAME` | `feathermail` |
 | `--quiet` | `FEATHERMAIL_QUIET` | off |
 
@@ -189,6 +190,10 @@ feathermail additions: `GET /api/v1/wait?query&timeout&since&new` (long poll, `4
 ## Security
 
 feathermail is a development tool and has no login. It binds to localhost by default. Mail HTML is shown in a sandboxed iframe and served with a CSP sandbox, attachments other than images are downloaded instead of rendered, and state changing requests from other origins are rejected, so a web page you visit cannot clear your inbox or use your relay.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ## Development
 
