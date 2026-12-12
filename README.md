@@ -45,7 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/cloogmbh/feathermail/main/install.s
 Docker:
 
 ```sh
-docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail
+docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 ghcr.io/cloogmbh/feathermail
 ```
 
 Or download a binary for Linux, macOS or Windows from the [latest release](https://github.com/cloogmbh/feathermail/releases/latest), or build it with Cargo:

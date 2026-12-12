@@ -39,13 +39,13 @@ The SMTP server supports `AUTH PLAIN`, `LOGIN` and `CRAM-MD5` (any credentials p
 ## Docker
 
 ```sh
-docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail
+docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 ghcr.io/cloogmbh/feathermail
 ```
 
 Keep messages across restarts with a volume:
 
 ```sh
-docker run --rm -p 1025:1025 -p 8025:8025 \
+docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
   -v feathermail:/data -e FEATHERMAIL_STORAGE=/data \
   ghcr.io/cloogmbh/feathermail
 ```
