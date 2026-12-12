@@ -9,7 +9,7 @@ feathermail catches every email the app sends in development: SMTP on `localhost
 
 ## Loop
 
-1. **Check the server.** `feathermail status` (exit code 5: not running). Start it in the background with `feathermail serve`, or `docker run -d -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail`. If the app does not send to it yet, use the `feathermail-setup` skill first.
+1. **Check the server.** `feathermail status` (exit code 5: not running). Start it in the background with `feathermail serve`, or `docker run -d -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 ghcr.io/cloogmbh/feathermail`. If the app does not send to it yet, use the `feathermail-setup` skill first.
 2. **Pick a unique recipient** for this run, such as `ana+<timestamp>@example.com`, so earlier mail never matches.
 3. **Trigger the action** in the app: submit the form, call the endpoint, run the job.
 4. **Wait for the mail.** It is proof the email went out:
