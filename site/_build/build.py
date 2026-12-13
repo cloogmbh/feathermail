@@ -34,7 +34,7 @@ README_DROP = {"documentation", "contributing", "license"}
 INSTALL = [
     ("curl", "Script", "curl -fsSL https://raw.githubusercontent.com/cloogmbh/feathermail/main/install.sh | sh", "For macOS and Linux. Puts the binary on your path."),
     ("brew", "Homebrew", "brew install cloogmbh/tap/feathermail", "For macOS and Linux. <code>brew services start feathermail</code> keeps it running."),
-    ("docker", "Docker", "docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail", "Starts the server right away. Multi-arch image for amd64 and arm64, built <code>FROM scratch</code>."),
+    ("docker", "Docker", "docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 ghcr.io/cloogmbh/feathermail", "Starts the server right away. Multi-arch image for amd64 and arm64, built <code>FROM scratch</code>."),
     ("cargo", "Cargo", "cargo install --locked --git https://github.com/cloogmbh/feathermail", "Builds from source with a Rust toolchain."),
 ]
 
@@ -397,7 +397,7 @@ def build_crawler_files():
         "people read it in the web UI at localhost:8025, tests wait for it with the CLI or the HTTP API, "
         "and coding agents check it over MCP. One static Rust binary, MIT licensed.\n\n"
         f"Version {version()}. Install with `brew install cloogmbh/tap/feathermail`, "
-        "`docker run --rm -p 1025:1025 -p 8025:8025 ghcr.io/cloogmbh/feathermail` or the binaries on GitHub Releases.\n\n"
+        "`docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 ghcr.io/cloogmbh/feathermail` or the binaries on GitHub Releases.\n\n"
         f"## Docs\n\n{links}\n\n"
         f"## Optional\n\n- [All docs in one file]({BASE}/llms-full.txt)\n"
         f"- [Source code]({REPO})\n- [Changelog]({raw}CHANGELOG.md)\n"
